@@ -1,7 +1,7 @@
-# Nethify 1.0.5
+# Nethify 1.0.6
 
 ## What’s new
 
-- Nethify now uses the same name across the player, CLI, packages and build scripts.
-- The Apple Music profile badge stays visible during required updates.
-- Desktop Rich Presence uses the configured Nethify Discord application ID.
+- Enable Ambilight in Appearance to light the window edges with album colors.
+- Choose a local banner on your profile. The image stays on this device.
+- Enable Dynamic Island in Appearance for brief Windows track notifications on the desktop and in supported apps. Unknown apps stay quiet.

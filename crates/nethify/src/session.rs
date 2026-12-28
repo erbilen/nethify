@@ -1682,6 +1682,8 @@ impl Desk {
         }
     }
     pub fn sync_tray(&mut self) {
+        #[cfg(windows)]
+        island::sync(self);
         let a = &self.audio;
         let tip = match a.now_playing.as_ref().filter(|_| a.playing || a.paused) {
             Some(t) => {
@@ -1864,6 +1866,11 @@ impl Desk {
             }
         } else if let Some(old) = self.extra.playlist_covers.remove(uri) {
             remove_old(old, &covers);
+        }
+        if uri.starts_with("spotify:local-banner:") {
+            self.save();
+            ctx.request_repaint();
+            return;
         }
         let had_library = self.pages.contains_key(&Route::library());
         self.v.found = Default::default();

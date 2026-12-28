@@ -298,6 +298,29 @@ impl Desk {
             }
             self.layout(ctx)
         }
+        if self.extra.ambilight {
+            let target = self.audio.now_playing.as_ref()
+                .and_then(|t| self.art.color(&t.art).or(t.color))
+                .map(|rgb| Color::hex(rgb).fade(0.32)).unwrap_or(Color::white(0.));
+            let id = Id::new("ambilight");
+            let (from, old, start) = ctx.get::<Option<(Color, Color, f64)>>(id).unwrap_or((target, target, ctx.time));
+            let t = if self.extra.reduce { 1. } else { ((ctx.time - start) / 0.8).clamp(0., 1.) as f32 };
+            let tint = from.lerp(old, t);
+            if old != target {
+                ctx.set(id, Some((tint, target, ctx.time)));
+                ctx.request_repaint();
+            } else if t < 1. && from != old {
+                ctx.request_repaint();
+            } else {
+                ctx.set(id, Some((target, target, ctx.time)));
+            }
+            let s = ctx.screen;
+            let layer = ctx.layer(id, Order::Bar);
+            let mut painter = ctx.painter(layer, s);
+            for x in [0., s.width()] {
+                painter.image(Rect::from_center_size(vec2(x, s.height()*0.55), vec2(s.width()*0.68, s.height()*1.9)), 0., g, UV, tint);
+            }
+        }
         self.overlays(ctx, show_news);
         #[cfg(feature = "lab")]
         self.tuner(ctx);

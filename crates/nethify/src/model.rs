@@ -918,6 +918,10 @@ pub struct Extras {
     pub volume_level: VolumeLevel,
     /// Başka programların sesi müziği kısar. Bkz. [`duck`].
     pub duck: bool,
+    #[serde(default)]
+    pub ambilight: bool,
+    #[serde(default)]
+    pub island: bool,
     #[serde(default = "normal_size")]
     pub duck_level: usize,
     pub duck_apps: std::collections::BTreeMap<String, bool>,

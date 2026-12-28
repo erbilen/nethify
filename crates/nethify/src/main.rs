@@ -19,6 +19,8 @@ mod devices;
 mod dj;
 #[cfg(windows)]
 mod duck;
+#[cfg(windows)]
+mod island;
 mod equalizer;
 mod feed;
 mod friends;

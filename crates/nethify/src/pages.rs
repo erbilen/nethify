@@ -1459,6 +1459,29 @@ impl Desk {
         self.paging(ui, r.next_offset, 50)
     }
     fn user(&mut self, ui: &mut Ui, route: &Route, p: &UserProfileView) {
+        if p.is_current_user {
+            let key = format!("spotify:local-banner:{}", p.username);
+            let (choose, remove) = match i18n::current() {
+                i18n::Language::Turkish => ("Profil banner’ı seç (bu cihazda)", "Banner’ı kaldır"),
+                i18n::Language::Russian => ("Выбрать локальный баннер", "Удалить баннер"),
+                _ => ("Choose local banner", "Remove local banner"),
+            };
+            if let Some(path) = self.extra.playlist_covers.get(&key) {
+                let w = ui.available_width();
+                let area = ui.allocate(vec2(w, (w / 4.).clamp(90., 240.)));
+                if let Some((id, _, aspect, _)) = self.art.picture(ui.ctx, &self.jobs, &playlist_cover_art(path), w, self.extra.artwork) {
+                    let ratio = w / area.height() / aspect.max(0.01);
+                    let uv = Rect::from_center_size(vec2(0.5, 0.5), vec2(ratio.min(1.), ratio.recip().min(1.)));
+                    ui.painter().image(area, 14., id, uv, Color::white(1.));
+                }
+                if action(ui, remove, Icon::Undo, false) {
+                    self.set_playlist_cover(ui.ctx, &key, None);
+                }
+            }
+            if action(ui, choose, Icon::User, false) {
+                self.choose_playlist_cover(ui.ctx, &key);
+            }
+        }
         if css::spotify() {
             return self.spotify_user(ui, route, p);
         }

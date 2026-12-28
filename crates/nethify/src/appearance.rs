@@ -252,6 +252,22 @@ impl Desk {
         if icons::TO_CHOOSE && self.finds(&["App icon", "icon", "logo", "Nethify", "Dark", "Graphite", "Silver", "Midnight", "Classic"]) {
             self.app_icon(ui)
         }
+        if self.setting_switch(ui, "Ambilight", self.extra.ambilight) {
+            self.extra.ambilight ^= true;
+            self.save()
+        }
+        #[cfg(windows)]
+        if self.setting_switch(ui, "Dynamic Island", self.extra.island) {
+            self.extra.island ^= true;
+            self.save()
+        }
+        #[cfg(windows)]
+        if self.extra.island {
+            self.say(ui, match i18n::current() {
+                i18n::Language::Turkish => "Şarkı değişimini masaüstünde ve desteklenen uygulamalarda gösterir. Oyunlarda ve tanınmayan uygulamalarda gizlenir.",
+                _ => "Show track changes on the desktop and in supported apps. Hidden in games and unknown apps.",
+            });
+        }
         if self.setting_switch(ui, tr("Library as covers only"), self.extra.compact) {
             let next = !self.extra.compact;
             self.fold_library(next)

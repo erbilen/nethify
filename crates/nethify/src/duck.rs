@@ -137,7 +137,7 @@ impl Fade {
 }
 
 #[cfg(windows)]
-mod windows_audio {
+pub(crate) mod windows_audio {
     use super::*;
     use std::time::Instant;
     use windows::core::{Interface, PWSTR};
@@ -166,7 +166,7 @@ mod windows_audio {
         }
     }
 
-    fn program(pid: u32) -> Option<String> {
+    pub(crate) fn program(pid: u32) -> Option<String> {
         unsafe {
             let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let mut path = [0u16; 1024];
