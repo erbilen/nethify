@@ -118,7 +118,13 @@ fn put(new: &Path, dir: &Path) -> io::Result<()> {
 pub fn adopt(exe: &Path) -> io::Result<()> {
     let found = exe.ancestors().skip(1).map(|d| d.join("soloist")).find(|d| d.join("program").join("soloist.exe").is_file());
     match found {
-        Some(from) => copy_to(&from, &own_dir()),
+        Some(from) => {
+            // Uygulaması kapanınca Soloist açık kalabilir ve giriş dosyalarını tutar.
+            if !has_login(&own_dir()) {
+                crate::soloist::stop_left(&from);
+            }
+            copy_to(&from, &own_dir())
+        }
         None => Ok(()),
     }
 }

@@ -89,6 +89,18 @@ fn write(key: &str, exe: &Path, mode: Mode) -> io::Result<()> {
     Ok(())
 }
 
+/// Windows ile açılma seçimi, elle açılan kopyadan kurulana geçer.
+pub fn carry(from: &Path, to: &Path) -> io::Result<()> {
+    carry_in(RUN, from, to)
+}
+
+fn carry_in(key: &str, from: &Path, to: &Path) -> io::Result<()> {
+    match read(key, from)? {
+        Mode::Off => Ok(()),
+        mode => write(key, to, mode),
+    }
+}
+
 pub fn clear_for(exe: &Path) -> io::Result<()> {
     write(RUN, exe, Mode::Off)
 }

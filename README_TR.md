@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/erbilen/nethify/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.0.1-F01A2D?style=flat-square" alt="Sürüm 1.0.1"></a>
+  <a href="https://github.com/erbilen/nethify/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.0.2-F01A2D?style=flat-square" alt="Sürüm 1.0.2"></a>
   <img src="https://img.shields.io/badge/platform-Windows-5A67D8?style=flat-square" alt="Platform: Windows">
   <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust 2021">
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-2EA44F?style=flat-square" alt="MIT lisansı"></a>

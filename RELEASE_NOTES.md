@@ -1,7 +1,9 @@
-# Nethify 1.0.1
+# Nethify 1.0.2
 
 ## What’s new
 
+- **Listeden çalma:** Uygulama yeni açıldıysa sıraya önceki listenin şarkıları karışabiliyordu, düzeltildi.
+- **Kurulum:** Kurulumsuz sürümden geçerken Soloist girişi ve Windows ile açılma seçimi birlikte taşınır.
 - **Uygulama simgesi:** Ayarlardaki altı simge de artık Nethify logosu. Beş eski Rustify simgesi kalktı.
 - **Arkadaşların ne dinliyor:** Takip ettiğin kişilerin Spotify'da çaldıkları yan panelde görünür. Düğmesi adının ya da profil resminin yanında.
 - **Görev çubuğu:** Pencerenin adı çalan şarkıyı yazar, küçük önizlemeden şarkıyı beğenebilirsin.

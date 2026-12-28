@@ -418,6 +418,7 @@ pub fn install(dir: &Path, desktop: bool) -> std::result::Result<(), String> {
             )
         })?;
         if let Some(old) = old_copy {
+            let _ = crate::autostart::carry(&old, &dir.join("Nethify.exe"));
             // Şarkı çalan Soloist, girişiyle birlikte gelir. Eskisi yerinde kalır.
             crate::soloist_files::adopt(&old)
                 .map_err(|e| format!("Nethify kuruldu ama Soloist girişi taşınamadı: {e}"))?;

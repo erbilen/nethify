@@ -113,7 +113,7 @@ fn name_file(dir: &Path) -> PathBuf {
 
 /// Önceki açılıştan kalan Soloist'i kapatır. Yalnız bu klasördeki programa dokunur.
 #[cfg(windows)]
-fn stop_left(dir: &Path) {
+pub fn stop_left(dir: &Path) {
     use windows::{
         core::PWSTR,
         Win32::{
@@ -145,7 +145,7 @@ fn stop_left(dir: &Path) {
     }
 }
 #[cfg(not(windows))]
-fn stop_left(_dir: &Path) {}
+pub fn stop_left(_dir: &Path) {}
 
 impl Soloist {
     fn send(&self, command: &str) {
@@ -414,6 +414,29 @@ fn request(context: &str, uris: &[&str], at: usize, position: u64, state: &Playe
     })
 }
 
+/// Yedek yolun Spotify sırasına eklediği şarkılar burada durur: sıra uygulama kapanınca da kalır.
+fn added_file(dir: &Path) -> PathBuf {
+    dir.join("siraya-eklenen")
+}
+
+/// Sıradan geri alınacak şarkılar. `None`: hangileri olduğu bilinmiyor, sıradakilerin hepsi.
+fn added(dir: &Path) -> Option<Vec<String>> {
+    match std::fs::read_to_string(added_file(dir)) {
+        Ok(text) => Some(text.lines().map(String::from).collect()),
+        // 1.0.1 ve öncesi eklediklerini yazmazdı, yalnız kayıtta izi vardır.
+        Err(_) => std::fs::read_to_string(dir.join("soloist.log")).map_or(true, |l| !l.contains("dogrudan caliniyor")).then(Vec::new),
+    }
+}
+
+/// Yeni liste açılınca yedek yoldan kalanlar sıradan çıkar, yoksa listenin şarkılarından önce çalarlar.
+fn take_back(remote: &Remote, id: &str, song: &str, current: impl Fn() -> bool) {
+    let Some(dir) = folder() else { return };
+    let ours = added(&dir);
+    if ours.as_ref().is_some_and(|o| o.is_empty()) || remote.unqueue(id, song, ours.as_deref(), current) {
+        let _ = std::fs::write(added_file(&dir), "");
+    }
+}
+
 fn play(s: &Arc<Soloist>, player: &Player, remote: &Remote, context: &str, tracks: &[Track], start: usize, position: u64) {
     let (uris, at) = window(tracks, start);
     let mut now = (*player.snapshot()).clone();
@@ -422,42 +445,65 @@ fn play(s: &Arc<Soloist>, player: &Player, remote: &Remote, context: &str, track
     if now.is_on() {
         player.send_local(PlayerCommand::Stop);
     }
-    let (asked, changes) = {
+    let asked = {
         let mut st = lock(&s.state);
         st.asked += 1;
-        (st.asked, st.changes)
+        st.asked
     };
-    let direct = match remote.device_named(DEVICE) {
-        Some(id) => {
-            log(&format!("istek: {} sarki, sira {at}", uris.len()));
-            remote.command(&id, request(context, &uris, at, position, &now));
-            false
-        }
-        None => {
-            log("cihaz listede yok, dogrudan caliniyor");
-            true
-        }
-    };
+    let ask = request(context, &uris, at, position, &now);
+    let count = uris.len();
+    let remote = remote.clone();
     // Spotify isteği iletmezse şarkı doğrudan Soloist'e söylenir, sonrakiler sıraya girer.
     let s = s.clone();
     let next: Vec<String> = uris[at..].iter().take(30).map(|u| u.to_string()).collect();
     std::thread::spawn(move || {
-        if !direct {
-            std::thread::sleep(Duration::from_secs(4));
-            let st = lock(&s.state);
-            if st.asked != asked || st.changes != changes {
+        let current = || lock(&s.state).asked == asked;
+        // Yeni açılan Soloist cihazlar arasında birkaç saniye sonra görünür.
+        let mut id = remote.device_named(DEVICE);
+        for _ in 0..40 {
+            if id.is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+            if !current() {
                 return;
             }
-            drop(st);
+            id = remote.device_named(DEVICE);
+        }
+        if let Some(id) = id {
+            let changes = lock(&s.state).changes;
+            if !current() {
+                return;
+            }
+            log(&format!("istek: {count} sarki, sira {at}"));
+            remote.command(&id, ask);
+            for _ in 0..40 {
+                std::thread::sleep(Duration::from_millis(100));
+                if !current() {
+                    return;
+                }
+                if lock(&s.state).changes != changes {
+                    return take_back(&remote, &id, &next[0], current);
+                }
+            }
             log("istek ulasmadi, dogrudan caliniyor");
+        } else {
+            log("cihaz listede yok, dogrudan caliniyor");
         }
         s.send_with("play", "uri", json!(next[0]));
         std::thread::sleep(Duration::from_millis(1500));
         if position > 0 {
             s.send_with("seek", "position_ms", json!(position));
         }
+        if let Some(dir) = folder().filter(|_| next.len() > 1) {
+            // Öncekiler bilinmiyorsa öyle kalır, hepsi birlikte geri alınır.
+            if let Some(mut all) = added(&dir) {
+                all.extend_from_slice(&next[1..]);
+                let _ = std::fs::write(added_file(&dir), all.join("\n"));
+            }
+        }
         for uri in &next[1..] {
-            if lock(&s.state).asked != asked {
+            if !current() {
                 return;
             }
             s.send_with("add_to_queue", "uri", json!(uri));

@@ -1,4 +1,4 @@
-Nethify 1.0.1. Windows içindir, Spotify Premium ister.
+Nethify 1.0.2. Windows içindir, Spotify Premium ister.
 
 **Dosyalar**
 - `Nethify.exe`: kurulumsuz. Yazılabilen bir klasöre koyup aç.
@@ -6,7 +6,7 @@ Nethify 1.0.1. Windows içindir, Spotify Premium ister.
 - `surum.txt`: uygulamanın güncelleme denetimi için, indirmen gerekmez.
 
 **Bu sürümde**
-- Ayarlardaki altı uygulama simgesi de artık Nethify logosu, eski Rustify simgeleri kalktı.
-- Güncellemeler deponun yeni adresinden (erbilen/nethify) alınır.
+- Listeden çalarken, uygulama yeni açıldıysa sıraya önceki listenin şarkıları karışabiliyordu. Düzeltildi, kalanlar da sıradan çıkar.
+- Kurulumsuz sürümden kuruluma geçerken Soloist girişi ve Windows ile açılma seçimi artık birlikte taşınır.
 
 Spotify AB ile ilgisi yoktur. Lisansı MIT.

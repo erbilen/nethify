@@ -875,6 +875,57 @@ impl Remote {
     }
 }
 
+impl Remote {
+    /// Takes songs out of the queue once `song` plays: those in `ours`, or all without it.
+    /// Songs of the playlist stay. Returns whether none of them is left.
+    pub fn unqueue(&self, target: &str, song: &str, ours: Option<&[String]>, current: impl Fn() -> bool) -> bool {
+        let player = || self.state.borrow().cluster.as_ref().map(|c| c.player.clone());
+        let mut asked = false;
+        for i in 0..60 {
+            if !current() {
+                return false;
+            }
+            if let Some(p) = player().filter(|p| p.track.uri == song && !p.next.is_empty()) {
+                let Some(less) = without_queued(&p, ours) else {
+                    if asked {
+                        crate::soloist::log("yedek yoldan kalanlar siradan cikti");
+                    }
+                    return true;
+                };
+                if i % 20 == 0 || !asked {
+                    self.command(target, set_queue(&less, &[], 0));
+                    asked = true;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        if asked {
+            crate::soloist::log("yedek yoldan kalanlar siradan cikmadi");
+        }
+        false
+    }
+}
+
+/// `p` without the queued songs in `ours`, or without any queued song. `None` if there are none.
+fn without_queued(p: &RemotePlayerView, ours: Option<&[String]>) -> Option<RemotePlayerView> {
+    let gone = |t: &RemoteTrackView| t.provider == "queue" && ours.is_none_or(|o| o.contains(&t.uri));
+    p.next.iter().any(gone).then(|| {
+        let mut p = p.clone();
+        p.next.retain(|t| !gone(t));
+        p
+    })
+}
+
+#[test]
+fn only_what_the_app_queued_is_taken_back() {
+    let song = |uri: &str, provider: &str| RemoteTrackView { uri: uri.into(), provider: provider.into(), ..Default::default() };
+    let p = RemotePlayerView { next: vec![song("a", "queue"), song("mine", "queue"), song("a", "context"), song("b", "context")], ..Default::default() };
+    let left = |ours: Option<&[String]>| without_queued(&p, ours).map(|p| p.next.iter().map(|t| format!("{} {}", t.uri, t.provider)).collect::<Vec<_>>());
+    assert_eq!(left(Some(&["a".into(), "b".into()])).unwrap(), ["mine queue", "a context", "b context"]);
+    assert_eq!(left(None).unwrap(), ["a context", "b context"]);
+    assert!(left(Some(&["b".into()])).is_none());
+}
+
 /// The songs after this one in the order of `wanted`. The first `queued` go into the queue of the listener.
 fn set_queue(p: &RemotePlayerView, wanted: &[String], queued: usize) -> Value {
     let mut rest: Vec<&RemoteTrackView> = p.next.iter().collect();
