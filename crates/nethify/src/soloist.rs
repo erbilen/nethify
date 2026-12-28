@@ -37,7 +37,7 @@ struct State {
     wrong: bool,
     /// Anahtar şimdi girildi, giriş bekleniyor.
     fresh: bool,
-    /// Anahtar yazılırken Soloist açılmaz.
+    /// Anahtar yazılırken ve uygulama kapanırken Soloist açılmaz.
     hold: bool,
     /// Kullanıcı yeniden denemek isteyince artar.
     again: u64,
@@ -67,6 +67,10 @@ impl State {
         let (ms, speed, at) = self.place?;
         let on = if self.playing { at.elapsed().as_millis() as f64 * speed } else { 0. };
         Some(ms + on as u64)
+    }
+    /// Giriş yokken Soloist her komutu reddeder.
+    fn takes_commands(&self) -> bool {
+        self.connected && (self.logged_in || self.active)
     }
 }
 
@@ -196,6 +200,53 @@ impl Soloist {
         if s.volume.replace(percent) != Some(percent) {
             drop(s);
             self.send_with("set_volume", "volume", json!(percent));
+        }
+    }
+    /// Komut göndermeden önce girişi bekler: yeni açılan Soloist'te birkaç saniye sürer.
+    /// Giriş yoksa eksik adımın penceresini açtırır.
+    fn wait_login(&self, tries: u32, current: impl Fn() -> bool) -> bool {
+        for left in (0..tries).rev() {
+            if !current() {
+                return false;
+            }
+            {
+                let mut s = lock(&self.state);
+                if s.takes_commands() {
+                    return true;
+                }
+                if left == 0 || s.step.is_some() {
+                    s.wanted = true;
+                    if s.connected && s.step.is_none() {
+                        s.step = Some(Step::Pair)
+                    }
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        log("giris yok, sarki gonderilmedi");
+        false
+    }
+    /// Açar. Bu sırada anahtar yazılıyor ya da uygulama kapanıyorsa açmaz.
+    fn start(&self, open: impl FnOnce() -> std::io::Result<Child>) {
+        // Kapatan da önce `hold` koyar, sonra `child`ı bekler: arada yenisi açılamaz.
+        let mut child = lock(&self.child);
+        if lock(&self.state).hold {
+            return;
+        }
+        match open() {
+            Ok(new) => *child = Some(new),
+            Err(e) => log(&format!("acilamadi: {e}")),
+        }
+    }
+    /// Açılanı ve onun açtığı ikinci süreci kapatır.
+    fn stop(&self) {
+        if let Some(mut child) = lock(&self.child).take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        if let Some(dir) = folder() {
+            stop_left(&dir)
         }
     }
     fn problem(&self, text: &'static str) {
@@ -373,10 +424,7 @@ impl Soloist {
                         fails = 0;
                         continue;
                     }
-                    match open(&dir) {
-                        Ok(child) => *lock(&self.child) = Some(child),
-                        Err(e) => log(&format!("acilamadi: {e}")),
-                    }
+                    self.start(|| open(&dir));
                 }
             }
             tokio::time::sleep(Duration::from_millis(700)).await;
@@ -406,13 +454,8 @@ pub fn attach(player: &Player, remote: Remote) {
 /// Uygulama kapanırken müzik de susar.
 pub fn close() {
     if let Some(s) = SOLOIST.get() {
-        if let Some(mut child) = lock(&s.child).take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        } else if let Some(dir) = folder() {
-            // Bu açılışta başlatılmamıştı, önceki açılıştan kalmıştı.
-            stop_left(&dir);
-        }
+        lock(&s.state).hold = true;
+        s.stop()
     }
 }
 
@@ -447,11 +490,7 @@ pub fn save_key(key: String) {
     }
     std::thread::spawn(move || {
         let saved = folder().ok_or_else(|| "soloist yok".to_string()).and_then(|dir| {
-            if let Some(mut child) = lock(&s.child).take() {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-            stop_left(&dir);
+            s.stop();
             crate::soloist_files::save_key(&dir, &key)
         });
         let mut st = lock(&s.state);
@@ -616,6 +655,9 @@ fn play(s: &Arc<Soloist>, player: &Player, remote: &Remote, context: &str, track
         } else {
             log("cihaz listede yok, dogrudan caliniyor");
         }
+        if !s.wait_login(40, current) {
+            return;
+        }
         s.send_with("play", "uri", json!(next[0]));
         std::thread::sleep(Duration::from_millis(1500));
         if position > 0 {
@@ -629,7 +671,7 @@ fn play(s: &Arc<Soloist>, player: &Player, remote: &Remote, context: &str, track
             }
         }
         for uri in &next[1..] {
-            if !current() {
+            if !current() || !lock(&s.state).takes_commands() {
                 return;
             }
             s.send_with("add_to_queue", "uri", json!(uri));
@@ -796,6 +838,28 @@ mod tests {
         assert_eq!(lock(&s.state).position(), Some(at));
         s.hear(&json!({"type": "track_changed", "item": {"uri": "spotify:track:2"}}));
         assert_eq!(lock(&s.state).position(), Some(0));
+    }
+
+    #[test]
+    fn nothing_is_sent_before_the_login() {
+        let s = Soloist { tx: unbounded_channel().0, state: Default::default(), child: Default::default() };
+        // Yeni bir şarkı istendi, eskisi pencere açtırmaz.
+        assert!(!s.wait_login(1, || false) && !lock(&s.state).wanted);
+        // Soloist açık değil: seçilecek cihaz da yok.
+        assert!(!s.wait_login(1, || true) && lock(&s.state).step.is_none());
+        lock(&s.state).connected = true;
+        assert!(!s.wait_login(1, || true));
+        assert!(lock(&s.state).wanted && lock(&s.state).step == Some(Step::Pair));
+        s.hear(&json!({"type": "auth_state", "logged_in": true}));
+        assert!(s.wait_login(1, || true) && lock(&s.state).step.is_none());
+    }
+
+    #[test]
+    fn it_is_not_opened_again_while_closing() {
+        let s = Soloist { tx: unbounded_channel().0, state: Default::default(), child: Default::default() };
+        lock(&s.state).hold = true;
+        s.start(|| panic!("kapanirken acildi"));
+        assert!(lock(&s.child).is_none());
     }
 
     #[test]
