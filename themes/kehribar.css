@@ -1,0 +1,24 @@
+/**
+ * @name Kehribar
+ * @author erbilen
+ * @description Honey gold on smoked walnut, with warm ivory lettering and sage green controls.
+ * @version 1.0.0
+ */
+:root {
+  --bg-top: #241e15;
+  --bg-bottom: #100f0a;
+  --bg-glow: rgba(232, 161, 55, 0.17);
+
+  --accent: #ffc55f;
+  --text: #fff8e4;
+  --muted: #ddccb1;
+  --faint: #b09e80;
+  --ink: #231807;
+
+  --surface-bg: rgba(105, 81, 48, 0.32);
+  --surface-border: rgba(253, 205, 129, 0.18);
+  --button-active-bg: #ffc55f;
+  --button-active-color: #231807;
+  --play-bg: #bde5a1;
+  --play-color: #231807;
+}

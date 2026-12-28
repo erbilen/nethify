@@ -18,7 +18,7 @@ ARCH_VERSION="${VERSION/-/}"
 ARCH_VERSION="${ARCH_VERSION//-/.}"
 GLIBC_MIN="${GLIBC_MIN:-2.39}"
 TARGET="${CARGO_TARGET_DIR:-$ROOT/target}"
-BIN="${1:-$TARGET/release/Rustify}"
+BIN="${1:-$TARGET/release/Nethify}"
 CLI="${2:-$TARGET/release/rustify-cli}"
 OUT="${OUT:-$ROOT/dist/linux}"
 
@@ -37,7 +37,7 @@ install -m 755 "$BIN" "$COMMON/usr/bin/Rustify"
 install -m 755 "$CLI" "$COMMON/usr/bin/rustify-cli"
 strip --strip-unneeded "$COMMON/usr/bin/Rustify" "$COMMON/usr/bin/rustify-cli" 2>/dev/null || true
 install -m 755 "$COMMON/usr/bin/Rustify" "$OUT/Rustify-${VERSION}-linux-x86_64"
-install -m 644 "$ROOT/assets/nethify_logo_512.png" "$COMMON/usr/share/icons/hicolor/512x512/apps/io.github.davidonchik.Rustify.png"
+install -m 644 "$ROOT/assets/rustify_logo_512.png" "$COMMON/usr/share/icons/hicolor/512x512/apps/io.github.davidonchik.Rustify.png"
 install -m 644 "$ROOT/packaging/linux/io.github.davidonchik.Rustify.desktop" "$COMMON/usr/share/applications/io.github.davidonchik.Rustify.desktop"
 install -m 644 "$ROOT/packaging/linux/io.github.davidonchik.Rustify.metainfo.xml" "$COMMON/usr/share/metainfo/io.github.davidonchik.Rustify.metainfo.xml"
 KIND=""
@@ -49,12 +49,21 @@ sed -i -E "s|<release version=\"[^\"]*\" date=\"[^\"]*\"( type=\"[^\"]*\")?|<rel
 install -m 644 "$ROOT/README.md" "$COMMON/usr/share/doc/rustify/README.md"
 install -m 644 "$ROOT/LINUX.md" "$COMMON/usr/share/doc/rustify/LINUX.md"
 install -m 644 "$ROOT/LICENSE" "$COMMON/usr/share/doc/rustify/LICENSE"
+if [ -f "$ROOT/crates/rustify-core/src/playplay/data/NOTICE.md" ]; then
+    install -m 644 "$ROOT/crates/rustify-core/src/playplay/data/NOTICE.md" "$COMMON/usr/share/doc/rustify/PLAYPLAY_NOTICE.md"
+fi
 
 cat > "$COMMON/usr/share/doc/rustify/copyright" <<EOF
 Rustify ${VERSION}
 Copyright (c) 2026 Rustify contributors
 
 MIT License (full text in /usr/share/doc/rustify/LICENSE)
+
+Third-party notices:
+The compiled binary embeds PlayPlay clean-room resources derived from
+SpotiRip-Lossless (https://github.com/mcbabel/SpotiRip-Lossless), licensed
+CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+See PLAYPLAY_NOTICE.md.
 EOF
 
 # Debian / Ubuntu
@@ -123,10 +132,13 @@ cp "$(find "$WORK/rpmbuild/RPMS" -name '*.rpm' | head -1)" "$OUT/rustify-${VERSI
 
 # Portable tar.gz
 mkdir -p "$WORK/tar/rustify-${VERSION}-linux-x86_64"
-cp "$COMMON/usr/bin/Rustify" "$COMMON/usr/bin/rustify-cli" "$ROOT/assets/nethify_logo_512.png" \
+cp "$COMMON/usr/bin/Rustify" "$COMMON/usr/bin/rustify-cli" "$ROOT/assets/rustify_logo_512.png" \
    "$COMMON/usr/share/metainfo/io.github.davidonchik.Rustify.metainfo.xml" \
    "$ROOT/README.md" "$ROOT/LINUX.md" "$ROOT/LICENSE" "$COMMON/usr/share/doc/rustify/copyright" \
    "$WORK/tar/rustify-${VERSION}-linux-x86_64/"
+if [ -f "$COMMON/usr/share/doc/rustify/PLAYPLAY_NOTICE.md" ]; then
+    cp "$COMMON/usr/share/doc/rustify/PLAYPLAY_NOTICE.md" "$WORK/tar/rustify-${VERSION}-linux-x86_64/"
+fi
 cat > "$WORK/tar/rustify-${VERSION}-linux-x86_64/install.sh" <<'EOF'
 #!/bin/sh
 set -eu
@@ -142,7 +154,7 @@ EXEC="$(printf '%s' "$BIN/Rustify" | sed -e 's/\\/\\\\\\\\/g' -e 's/["`$]/\\\\&/
 mkdir -p "$BIN" "$DATA/applications" "$DATA/metainfo" "$DATA/icons/hicolor/512x512/apps"
 install -m 755 "$DIR/Rustify" "$BIN/Rustify"
 install -m 755 "$DIR/rustify-cli" "$BIN/rustify-cli"
-install -m 644 "$DIR/nethify_logo_512.png" "$DATA/icons/hicolor/512x512/apps/io.github.davidonchik.Rustify.png"
+install -m 644 "$DIR/rustify_logo_512.png" "$DATA/icons/hicolor/512x512/apps/io.github.davidonchik.Rustify.png"
 install -m 644 "$DIR/io.github.davidonchik.Rustify.metainfo.xml" "$DATA/metainfo/io.github.davidonchik.Rustify.metainfo.xml"
 cat > "$DATA/applications/io.github.davidonchik.Rustify.desktop" <<DESKTOP
 [Desktop Entry]
@@ -169,8 +181,8 @@ APPDIR="$WORK/AppDir"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps" "$APPDIR/usr/share/metainfo" "$APPDIR/usr/share/doc/rustify"
 cp -a "$COMMON/." "$APPDIR/"
 cp "$COMMON/usr/share/applications/io.github.davidonchik.Rustify.desktop" "$APPDIR/io.github.davidonchik.Rustify.desktop"
-cp "$ROOT/assets/nethify_logo_512.png" "$APPDIR/io.github.davidonchik.Rustify.png"
-cp "$ROOT/assets/nethify_logo_512.png" "$APPDIR/.DirIcon"
+cp "$ROOT/assets/rustify_logo_512.png" "$APPDIR/io.github.davidonchik.Rustify.png"
+cp "$ROOT/assets/rustify_logo_512.png" "$APPDIR/.DirIcon"
 printf '#!/bin/sh\nset -e\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/Rustify" "$@"\n' > "$APPDIR/AppRun"
 chmod 755 "$APPDIR/AppRun"
 TOOLS="${TOOLS:-$ROOT/dist/.cache-tools}"

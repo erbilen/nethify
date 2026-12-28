@@ -1,0 +1,55 @@
+name: Nethify Windows release
+on:
+  push:
+    branches: [ana]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - id: version
+        shell: pwsh
+        run: |
+          # The first automated release after v1.0.2 is v1.0.3.
+          $version = "1.0.$(2 + [int]$env:GITHUB_RUN_NUMBER)"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          (Get-Content RELEASE_NOTES.md) -replace '^# Nethify .*$', "# Nethify $version" | Set-Content RELEASE_NOTES.md
+          $manifest = 'crates/rustify/Cargo.toml'
+          (Get-Content $manifest) -replace '^version = "1.0.3"$', "version = `"$version`"" | Set-Content $manifest
+          $lock = Get-Content Cargo.lock -Raw
+          $lock -replace '(name = "nethify"\r?\nversion = ")1\.0\.3"', ('${1}' + $version + '"') | Set-Content Cargo.lock
+          if ((cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages.Where({ $_.name -eq 'nethify' }).version -ne $version) { throw "Version mismatch" }
+      - run: cargo test --locked -p nethify
+      - run: cargo build --locked --release -p nethify
+      - shell: pwsh
+        run: |
+          ./scripts/package-windows.ps1
+          Set-Location dist/windows
+          Get-ChildItem *.exe | ForEach-Object {
+            "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)"
+          } | Set-Content SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/windows/*
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create "v$VERSION" *.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nethify $VERSION" --generate-notes

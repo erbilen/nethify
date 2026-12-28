@@ -1,7 +1,7 @@
 name: rustify
 title: Rustify
 base: core24
-version: '0.2.1'
+version: '0.2.2'
 summary: Independent Spotify client with Liquid Glass UI
 description: |
   Rustify is an independent native Spotify client written in Rust with its
@@ -23,7 +23,7 @@ platforms:
 
 apps:
   rustify:
-    command: bin/Rustify
+    command: bin/Nethify
     extensions: [gnome]
     common-id: io.github.davidonchik.Rustify
     desktop: usr/share/applications/io.github.davidonchik.Rustify.desktop
@@ -56,8 +56,8 @@ parts:
     rust-channel: "none"
     # Built with --locked.
     rust-path:
-      - crates/nethify
-      - crates/nethify-cli
+      - crates/rustify
+      - crates/rustify-cli
     build-packages:
       - build-essential
       - pkg-config
@@ -86,6 +86,10 @@ parts:
         "$CRAFT_PART_INSTALL/usr/share/applications/io.github.davidonchik.Rustify.desktop"
       install -Dm644 packaging/linux/io.github.davidonchik.Rustify.metainfo.xml \
         "$CRAFT_PART_INSTALL/usr/share/metainfo/io.github.davidonchik.Rustify.metainfo.xml"
-      install -Dm644 assets/nethify_logo_512.png \
+      install -Dm644 assets/rustify_logo_512.png \
         "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/io.github.davidonchik.Rustify.png"
       install -Dm644 LICENSE "$CRAFT_PART_INSTALL/usr/share/doc/rustify/LICENSE"
+      if [ -f crates/rustify-core/src/playplay/data/NOTICE.md ]; then
+        install -Dm644 crates/rustify-core/src/playplay/data/NOTICE.md \
+          "$CRAFT_PART_INSTALL/usr/share/doc/rustify/PLAYPLAY_NOTICE.md"
+      fi

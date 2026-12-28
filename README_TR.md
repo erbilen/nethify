@@ -1,144 +1,37 @@
-<p align="center">
-  <img src="assets/nethify_logo_512.png" width="104" alt="Nethify logosu">
-</p>
+<p align="center"><img src="assets/nethify_logo_512.png" width="96" alt="Nethify"></p>
 
-<h1 align="center">Nethify</h1>
+# Nethify
 
-<p align="center">
-  <a href="README.md">English</a>
-  &nbsp;·&nbsp;
-  <strong>Türkçe</strong>
-</p>
+[English](README.md) · [Türkçe](README_TR.md)
 
-<p align="center">
-  <strong>Rust ile yazılmış, Windows için Spotify istemcisi. Şarkıları Spotify'ın resmî çalıcısı Soloist çalar.</strong>
-</p>
+Nethify, [Rustify](https://github.com/Davidonchik/rustify) tabanlı bir Windows Spotify istemcisidir. Kendi oynatıcısını ve Apple Music temasını içerir.
 
-<p align="center">
-  <a href="https://github.com/erbilen/nethify/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.0.2-F01A2D?style=flat-square" alt="Sürüm 1.0.2"></a>
-  <img src="https://img.shields.io/badge/platform-Windows-5A67D8?style=flat-square" alt="Platform: Windows">
-  <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust 2021">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-2EA44F?style=flat-square" alt="MIT lisansı"></a>
-</p>
+[Windows x64 için indir](https://github.com/erbilen/nethify/releases/latest) · Kurmak için **Setup** veya **Kurulum** yazan dosyayı, taşınabilir kullanım için diğer EXE dosyasını seç.
 
-<p align="center">
-  <a href="#indir"><strong>İndir</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#özellikler">Özellikler</a>
-  &nbsp;·&nbsp;
-  <a href="#soloist-anahtarı">Soloist anahtarı</a>
-  &nbsp;·&nbsp;
-  <a href="#yapımcılar">Yapımcılar</a>
-</p>
+![Nethify ana sayfası](docs/screenshots/tr/ana-sayfa.jpg)
 
-<p align="center">
-  <img src="docs/screenshots/tr/ana-sayfa.jpg" alt="Nethify ana sayfası" width="100%">
-</p>
+## Müzik ve listeler
 
-Nethify'ın Spotify AB ile ilgisi yoktur. Spotify Premium ve kendi Soloist anahtarın gerekir.
-Şarkı indirmez, reklam ya da Premium engelini aşmaz.
+- Kitaplıkta bir liste menüsünden **Listeleri karıştır** seçeneğini aç. En az iki liste seç. Üç pay seçeneğinin ağırlıkları 1, 2 ve 4. Sıraya en fazla 500 farklı şarkı eklenir.
+- Ayarlarda **Başka ses gelince müziği kıs** seçeneğini aç ve uygulamaları seç. Ses bitince müzik önceki düzeyine döner.
+- Kendi listende aramayı temizle, **Özel sıralama** seç ve bir ya da birkaç şarkıyı sürükle.
+- Ortak listelerde **Ekleyen** sütununa bak. Dar pencerede kişinin simgesine tıkla.
+- Görünüm bölümünden altı uygulama simgesinden birini seç.
 
-## Ekran görüntüleri
+![Temalar](docs/screenshots/tr/temalar.jpg)
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/tr/sanatci.jpg" alt="Sanatçı sayfası">
-      <br>
-      <sub><b>Sanatçı sayfaları</b>: popüler şarkılar, albümler ve single'lar</sub>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/tr/temalar.jpg" alt="Temalar sayfası">
-      <br>
-      <sub><b>Temalar</b>: üç görünüm ve renk temaları</sub>
-    </td>
-  </tr>
-</table>
+## Güncelleme ve derleme
 
-<a name="indir"></a>
+Windows sürümü oturum açıldıktan sonra başlangıçta ve her 30 dakikada bir [GitHub sürümlerini](https://github.com/erbilen/nethify/releases) kontrol eder. Zorunlu güncelleme otomatik indirilir. SHA-256 doğrulamasından sonra güncelleme ve yeniden başlatma düğmesine bas. Kontrol başarısız olursa dinlemeye devam edebilirsin. Ayarlar aynı bilgisayardaki kurulumlarla ortak olan `%LOCALAPPDATA%\nethify` klasöründedir.
 
-## İndir
+Kararlı Rust MSVC araç zinciri ve Visual Studio C++ Build Tools ile derle.
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="50%">
-      <br>
-      <img src="docs/downloads/windows.svg" width="60" alt=""><br>
-      <strong>Kurulum</strong><br>
-      <sub>Windows x64 · <code>Nethify-…-Kurulum.exe</code></sub><br><br>
-      <a href="https://github.com/erbilen/nethify/releases/latest"><img src="docs/downloads/indir.svg" width="154" alt="Kurulum dosyasını indir"></a>
-      <br><br>
-      <sub>Bilgisayara kurar, kısayol ekler</sub>
-    </td>
-    <td align="center" valign="top" width="50%">
-      <br>
-      <img src="docs/downloads/windows.svg" width="60" alt=""><br>
-      <strong>Kurulumsuz</strong><br>
-      <sub>Windows x64 · <code>Nethify.exe</code></sub><br><br>
-      <a href="https://github.com/erbilen/nethify/releases/latest/download/Nethify.exe"><img src="docs/downloads/indir.svg" width="154" alt="Kurulumsuz sürümü indir"></a>
-      <br><br>
-      <sub>Yazılabilen bir klasöre koyup aç</sub>
-    </td>
-  </tr>
-</table>
-
-## Özellikler
-
-- Kendi listelerinde şarkıları sürükleyerek sıralama
-- Ortak listelerde şarkıyı kimin eklediğini görme
-- Birkaç listeyi paylara göre karıştırıp çalma
-- Takip ettiğin kişilerin ne dinlediğini gösteren yan panel
-- Başka bir programdan ses gelince müziği kısma
-- Görev çubuğundaki önizlemeden şarkı beğenme
-- Üç görünüm: Spotify, Liquid Glass ve Apple Music. Üstüne renk temaları ve arka plan resmi
-- Şarkı sözleri, mini oynatıcı, uyku zamanlayıcısı ve yerel dosyalar
-- İmzası denetlenen güncellemeler
-
-## Soloist anahtarı
-
-1. Nethify'ı aç ve Spotify hesabınla giriş yap. Soloist gerekiyorsa Spotify'ın adresinden kendiliğinden iner.
-2. [Spotify for Developers](https://developer.spotify.com/dashboard) panelindeki Soloist API Key sayfasından bir anahtar oluştur
-   ([Spotify'ın anlatımı](https://developer.spotify.com/documentation/soloist/concepts/authentication)).
-3. Nethify'ı kapat, PowerShell'de şu komutu çalıştır ve sorulunca anahtarı yapıştır:
-
-   ```powershell
-   & "$env:LOCALAPPDATA\nethify\soloist\program\soloist.exe" setup-api-key --data-dir "$env:LOCALAPPDATA\nethify\soloist\veri"
-   ```
-
-4. Nethify'ı yeniden aç.
-
-Anahtar sana özeldir, kimseyle paylaşma.
-
-## Bilinen sınırlar
-
-- Ekolayzer ve ton ayarı Spotify şarkılarını etkilemez, yalnız yerel dosyalarda çalışır.
-- Her Soloist sürümü 90 gün çalışır. Süresi dolunca Nethify yenisini indirir.
-
-## Kaynaktan derleme
-
-Rust 1.90 ya da yenisi gerekir.
-
-```sh
-cargo build --release -p nethify
+```powershell
+cargo test --locked -p nethify
+cargo build --release --locked -p nethify
+./scripts/package-windows.ps1
 ```
 
-Çıkan dosya: `target/release/Nethify.exe`.
+Taşınabilir uygulama ve kurulum dosyası `dist/windows` klasörüne yazılır. `ana` dalına gönderilen her başarılı derleme yeni bir Windows sürümü yayımlar. [Yayın iş akışını incele](.github/workflows/release.yml).
 
-## Yapımcılar
-
-<table align="center">
-  <tr>
-    <td align="center" width="50%">
-      <a href="https://github.com/erbilen"><img src="https://github.com/erbilen.png?size=160" width="80" alt=""><br><strong>erbilen</strong></a>
-    </td>
-    <td align="center" width="50%">
-      <a href="https://github.com/reawendev"><img src="https://github.com/reawendev.png?size=160" width="80" alt=""><br><strong>reawendev</strong></a>
-    </td>
-  </tr>
-</table>
-
-## Lisans
-
-[MIT](LICENSE). Soloist bu lisansın dışındadır, Spotify'ın kendi programıdır.
-
-Spotify, Spotify AB'nin markasıdır.
+[MIT lisansı](LICENSE) · [Üçüncü taraf oynatma kaynakları, CC BY-NC-SA 4.0](crates/rustify-core/src/playplay/data/NOTICE.md) · [Okunuş verileri](crates/rustify-core/src/readings/data/NOTICE.md)

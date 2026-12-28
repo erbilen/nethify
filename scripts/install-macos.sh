@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs the latest Nethify on a Mac, or updates it:
+# Installs the latest Rustify on a Mac, or updates it:
 #
 #   curl -fsSL https://raw.githubusercontent.com/Davidonchik/rustify/main/scripts/install-macos.sh | bash
 #

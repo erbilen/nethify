@@ -1,42 +1,45 @@
-# Contributing to Nethify
+# Contributing
 
-[English](#english) · [Türkçe](#türkçe)
-
-## English
-
-Found a bug or have an idea? Open an [issue](https://github.com/erbilen/nethify/issues). To change the code, send a pull request.
-
-You need Windows and Rust 1.90 or newer.
+You need Rust 1.90 or newer and the libraries listed in
+[Building from source](README.md#building-from-source).
 
 ```sh
-cargo build --release -p nethify
-cargo test -p nethify
+cargo test --locked --workspace
 ```
 
-The tests need no Spotify account, network or sound card.
+The tests need no Spotify account, network, or sound card. Those marked
+`#[ignore]` do, or need files named in the reason given there. The **Test**
+workflow runs the others on Linux, Windows, and macOS for every push and pull
+request.
 
-| Folder | Contents |
+| Path | Contents |
 | --- | --- |
-| `crates/nethify` | The app: window, pages, settings, Soloist, setup and updates |
-| `crates/nethify-player` | Queue and playback |
-| `crates/nethify-audio` | Decoding, output and effects for local files |
-| `crates/nethify-core` | Sign-in and Spotify requests |
-| `crates/nethify-proto` | Spotify message definitions |
+| `crates/rustify` | Desktop app |
+| `crates/rustify-cli` | Command-line client |
+| `crates/rustify-player` | Queue, playback, and track loading |
+| `crates/rustify-audio` | Decoding, output, and effects |
+| `crates/rustify-core` | Sign-in, Spotify requests, and the audio cache |
+| `crates/rustify-proto` | Spotify message definitions |
 | `vendor/rust-glass` | UI library |
-| `themes` | Color themes |
+| `themes` | Color themes of the gallery and the guides for themes, see its [README](themes/README.md) |
 
-- Add a test for a bug you fix.
-- New text in the app needs a translation in every file of `crates/nethify/src/i18n`.
-- Never put your Soloist key, tokens or account name into an issue, a log or the code.
-- Downloading songs, and getting around ads, Premium or copy protection, will not be accepted.
+Please add a test for a bug you fix, and keep tokens, account names, and device
+IDs out of issues and logs. New text in the app needs a translation in every
+file of `crates/rustify/src/i18n`. If your own language is missing, copy a pair
+of these files and add it in `i18n/mod.rs`.
 
-## Türkçe
+On Linux, `scripts/ui-lab.sh walk` clicks through the interface on made-up data
+and saves pictures of it, and `scripts/ui-lab.sh run` opens it in a window.
 
-Hata mı buldun, fikrin mi var? Bir [issue](https://github.com/erbilen/nethify/issues) aç. Kodu değiştirmek için pull request gönder.
+## With an AI assistant
 
-Windows ve Rust 1.90 ya da yenisi gerekir. Derleme ve test komutları yukarıdakilerle aynıdır. Testler Spotify hesabı, internet ya da ses kartı istemez.
+- For a theme, which is written in Rust, or a color theme, which is a CSS file
+  with colors, give it [themes/AGENTS.md](themes/AGENTS.md).
+- For the rest of the code, give it the
+  [Rustify skill](.agents/skills/rustify/SKILL.md). Assistants that know skills
+  find it on their own. It has the map of the code and the rules a change has to
+  follow.
 
-- Düzelttiğin hata için bir test ekle.
-- Uygulamaya eklediğin yazının `crates/nethify/src/i18n` içindeki her dosyada çevirisi olmalı.
-- Soloist anahtarını, giriş bilgilerini ya da hesap adını issue'ya, kayda ya da koda yazma.
-- Şarkı indiren, reklamı, Premium engelini ya da şarkı korumasını aşan değişiklikler kabul edilmez.
+Read what it wrote before you open the pull request, and try it in the app.
+
+Releases are described in [MACOS.md](MACOS.md#building-with-github-actions).

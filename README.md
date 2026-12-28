@@ -1,142 +1,37 @@
-<p align="center">
-  <img src="assets/nethify_logo_512.png" width="104" alt="Nethify logo">
-</p>
+<p align="center"><img src="assets/nethify_logo_512.png" width="96" alt="Nethify"></p>
 
-<h1 align="center">Nethify</h1>
+# Nethify
 
-<p align="center">
-  <strong>English</strong>
-  &nbsp;·&nbsp;
-  <a href="README_TR.md">Türkçe</a>
-</p>
+[English](README.md) · [Türkçe](README_TR.md)
 
-<p align="center">
-  <strong>A Spotify client for Windows, written in Rust. Songs are played by Soloist, Spotify's official player.</strong>
-</p>
+Nethify is a Windows Spotify client built on [Rustify](https://github.com/Davidonchik/rustify). It includes its own player and the Apple Music theme.
 
-<p align="center">
-  <a href="https://github.com/erbilen/nethify/releases/latest"><img src="https://img.shields.io/badge/release-1.0.2-F01A2D?style=flat-square" alt="Release 1.0.2"></a>
-  <img src="https://img.shields.io/badge/platform-Windows-5A67D8?style=flat-square" alt="Platform: Windows">
-  <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust 2021">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EA44F?style=flat-square" alt="MIT license"></a>
-</p>
+[Download for Windows x64](https://github.com/erbilen/nethify/releases/latest) · Choose **Setup** or **Kurulum** to install, or the standalone EXE for portable use.
 
-<p align="center">
-  <a href="#download"><strong>Download</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#features">Features</a>
-  &nbsp;·&nbsp;
-  <a href="#soloist-key">Soloist key</a>
-  &nbsp;·&nbsp;
-  <a href="#creators">Creators</a>
-</p>
+![Home in Nethify](docs/screenshots/ana-sayfa.jpg)
 
-<p align="center">
-  <img src="docs/screenshots/ana-sayfa.jpg" alt="Nethify home page" width="100%">
-</p>
+## Listening and playlists
 
-Nethify is not affiliated with Spotify AB. You need Spotify Premium and a Soloist key of your own.
-It does not download songs or get around ads or Premium limits.
+- Open a playlist menu in your library and choose the playlist mixer. Pick at least two lists. The three shares have weights of 1, 2 and 4. The queue holds up to 500 unique tracks.
+- In settings, choose which Windows apps should lower the music volume. The volume returns when they go quiet.
+- In your own playlists, clear the search field, select custom order and drag one or more tracks.
+- Check **Added by** on shared playlists. In narrow windows, click the member icon.
+- Choose from six app icons in Appearance.
 
-## Screenshots
+![Themes](docs/screenshots/temalar.jpg)
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/sanatci.jpg" alt="Artist page">
-      <br>
-      <sub><b>Artist pages</b>: popular songs, albums and singles</sub>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/temalar.jpg" alt="Themes page">
-      <br>
-      <sub><b>Themes</b>: three looks and color themes</sub>
-    </td>
-  </tr>
-</table>
+## Updates and local builds
 
-## Download
+After sign-in, Windows checks [GitHub Releases](https://github.com/erbilen/nethify/releases) at startup and every 30 minutes. A required update downloads automatically. Select **Update & Restart** to apply it after SHA-256 verification. If the check fails, you can keep listening. Settings are shared with existing installations in `%LOCALAPPDATA%\nethify`.
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="50%">
-      <br>
-      <img src="docs/downloads/windows.svg" width="60" alt=""><br>
-      <strong>Setup</strong><br>
-      <sub>Windows x64 · <code>Nethify-…-Kurulum.exe</code></sub><br><br>
-      <a href="https://github.com/erbilen/nethify/releases/latest"><img src="docs/downloads/download-red.svg" width="154" alt="Download the installer"></a>
-      <br><br>
-      <sub>Installs the app and adds a shortcut</sub>
-    </td>
-    <td align="center" valign="top" width="50%">
-      <br>
-      <img src="docs/downloads/windows.svg" width="60" alt=""><br>
-      <strong>Portable</strong><br>
-      <sub>Windows x64 · <code>Nethify.exe</code></sub><br><br>
-      <a href="https://github.com/erbilen/nethify/releases/latest/download/Nethify.exe"><img src="docs/downloads/download-red.svg" width="154" alt="Download the portable version"></a>
-      <br><br>
-      <sub>Put it in a writable folder and open it</sub>
-    </td>
-  </tr>
-</table>
+Use stable Rust with the MSVC toolchain and Visual Studio C++ Build Tools.
 
-## Features
-
-- Sort the songs of your own playlists by dragging them
-- See who added each song to a shared playlist
-- Mix several playlists into one queue, each with its own share
-- A side panel with what the people you follow are listening to
-- Lower the music while another program makes sound
-- Like the song from the taskbar preview
-- Three looks: Spotify, Liquid Glass and Apple Music, with color themes and a background picture on top
-- Lyrics, a mini player, a sleep timer and local files
-- Updates with a checked signature
-
-## Soloist key
-
-1. Open Nethify and sign in with your Spotify account. If Soloist is missing, it is downloaded from Spotify.
-2. Create a key on the Soloist API Key page of [Spotify for Developers](https://developer.spotify.com/dashboard)
-   ([Spotify's guide](https://developer.spotify.com/documentation/soloist/concepts/authentication)).
-3. Close Nethify, run this command in PowerShell and paste the key when asked:
-
-   ```powershell
-   & "$env:LOCALAPPDATA\nethify\soloist\program\soloist.exe" setup-api-key --data-dir "$env:LOCALAPPDATA\nethify\soloist\veri"
-   ```
-
-4. Open Nethify again.
-
-The key is yours alone. Do not share it.
-
-## Limitations
-
-- The equalizer and pitch do not affect Spotify songs, only local files.
-- Each version of Soloist works for 90 days. Nethify downloads a new one when it expires.
-
-## Building from source
-
-You need Rust 1.90 or newer.
-
-```sh
-cargo build --release -p nethify
+```powershell
+cargo test --locked -p nethify
+cargo build --release --locked -p nethify
+./scripts/package-windows.ps1
 ```
 
-The result is `target/release/Nethify.exe`.
+The portable and setup files are in `dist/windows`. Each successful push build on `ana` publishes a new Windows release. See the [workflow](.github/workflows/release.yml).
 
-## Creators
-
-<table align="center">
-  <tr>
-    <td align="center" width="50%">
-      <a href="https://github.com/erbilen"><img src="https://github.com/erbilen.png?size=160" width="80" alt=""><br><strong>erbilen</strong></a>
-    </td>
-    <td align="center" width="50%">
-      <a href="https://github.com/reawendev"><img src="https://github.com/reawendev.png?size=160" width="80" alt=""><br><strong>reawendev</strong></a>
-    </td>
-  </tr>
-</table>
-
-## License
-
-[MIT](LICENSE). Soloist is not covered by it, it is Spotify's own program.
-
-Spotify is a trademark of Spotify AB.
+[MIT license](LICENSE) · [Third-party playback resources, CC BY-NC-SA 4.0](crates/rustify-core/src/playplay/data/NOTICE.md) · [Reading data](crates/rustify-core/src/readings/data/NOTICE.md)

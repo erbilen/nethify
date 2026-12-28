@@ -1,5 +1,5 @@
 #!/bin/bash
-# The UI lab (see ui-lab.sh) on macOS: Nethify on made-up data, away from the real profile,
+# The UI lab (see ui-lab.sh) on macOS: Rustify on made-up data, away from the real profile,
 # account and network.
 #
 #   scripts/ui-lab-macos.sh walk [name]   scripted walks without a window; PNGs land in target/ui-lab/shots
@@ -25,12 +25,12 @@ fi
 
 # A home folder of its own, because macOS has no other switch for where settings live. It is in
 # the temporary folder of the user, which the system empties by itself.
-home=$(mktemp -d "${TMPDIR:-/tmp}/nethify-lab.XXXX")
-settings="$home/Library/Application Support/nethify"
+home=$(mktemp -d "${TMPDIR:-/tmp}/rustify-lab.XXXX")
+settings="$home/Library/Application Support/Nethify"
 mkdir -p "$settings" "$home/cache/audio"
 echo '{"no_connect":true,"discord_migrated":true,"discord":false,"search_history_v2":true,"lyric_size":1,"close_behavior":"Quit","language":"English","skin":"'"${SKIN:-Glass}"'"}' > "$settings/interface.json"
 # Without it every start would open with the release notes.
-sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml > "$settings/last-version"
+sed -n 's/^version = "\(.*\)"/\1/p' crates/rustify/Cargo.toml > "$settings/last-version"
 for album in water ferry oda harbor mikro quiet arcade towers hills rain lime ember; do
     for n in {0..9}; do
         ln "$data/silence.ogg" "$home/cache/audio/$album$n.auto.ogg" 2>/dev/null || cp "$data/silence.ogg" "$home/cache/audio/$album$n.auto.ogg"
@@ -41,7 +41,7 @@ done
 # Cargo keeps the real home. Only the app gets the other one, and no network.
 offline='(version 1)(allow default)(deny network-outbound (remote ip))'
 app() {
-    env HOME="$home" NETHIFY_CACHE="$home/cache" NETHIFY_FIXTURE="$data" SPOTIFY_ACCESS_TOKEN=fixture \
+    env HOME="$home" RUSTIFY_CACHE="$home/cache" RUSTIFY_FIXTURE="$data" SPOTIFY_ACCESS_TOKEN=fixture \
         LAB_OUT="${LAB_OUT:-$lab/shots}" sandbox-exec -p "$offline" "$@"
 }
 
@@ -54,7 +54,7 @@ for line in sys.stdin:
     if m.get("reason") == "compiler-artifact" and m.get("executable") and m["target"]["name"].lower() == "nethify" and m["profile"]["test"]:
         print(m["executable"])' | tail -1)
     test -n "$binary" || { echo "no test binary"; exit 1; }
-    cd crates/nethify
+    cd crates/rustify
     app "$binary" --ignored --nocapture --test-threads=1 "lab::walk::${2:-}"
     ;;
 run)

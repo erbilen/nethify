@@ -1,0 +1,24 @@
+/**
+ * @name Boğaz
+ * @author reawendev
+ * @description Moonlight on the Bosphorus, with turquoise controls and a deep blue horizon.
+ * @version 1.0.0
+ */
+:root {
+  --bg-top: #082334;
+  --bg-bottom: #050e1d;
+  --bg-glow: rgba(21, 191, 214, 0.18);
+
+  --accent: #52e6d5;
+  --text: #f1ffff;
+  --muted: #a8cdd9;
+  --faint: #81a8bb;
+  --ink: #032125;
+
+  --surface-bg: rgba(26, 87, 112, 0.32);
+  --surface-border: rgba(115, 221, 247, 0.18);
+  --button-active-bg: #52e6d5;
+  --button-active-color: #032125;
+  --play-bg: #9ecfff;
+  --play-color: #032125;
+}

@@ -1,0 +1,24 @@
+/**
+ * @name Nar
+ * @author erbilen
+ * @description Pomegranate red and rose on dark cherry, with a soft peach play button.
+ * @version 1.0.0
+ */
+:root {
+  --bg-top: #271019;
+  --bg-bottom: #10090f;
+  --bg-glow: rgba(255, 52, 96, 0.19);
+
+  --accent: #ff718b;
+  --text: #fff5f4;
+  --muted: #deb6c1;
+  --faint: #b08a99;
+  --ink: #210811;
+
+  --surface-bg: rgba(122, 44, 67, 0.34);
+  --surface-border: rgba(255, 178, 187, 0.16);
+  --button-active-bg: #ff718b;
+  --button-active-color: #210811;
+  --play-bg: #ffc0a4;
+  --play-color: #210811;
+}
