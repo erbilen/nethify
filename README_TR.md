@@ -24,6 +24,8 @@ Nethify, [Rustify](https://github.com/Davidonchik/rustify) tabanlı bir Windows 
 
 Windows sürümü oturum açıldıktan sonra başlangıçta ve her 30 dakikada bir [GitHub sürümlerini](https://github.com/erbilen/nethify/releases) kontrol eder. Zorunlu güncelleme otomatik indirilir. SHA-256 doğrulamasından sonra güncelleme ve yeniden başlatma düğmesine bas. Kontrol başarısız olursa dinlemeye devam edebilirsin. Ayarlar aynı bilgisayardaki kurulumlarla ortak olan `%LOCALAPPDATA%\nethify` klasöründedir.
 
+![Zorunlu güncelleme ve Apple Music profil rozeti (önizleme)](docs/screenshots/zorunlu-guncelleme.png)
+
 Kararlı Rust MSVC araç zinciri ve Visual Studio C++ Build Tools ile derle.
 
 ```powershell

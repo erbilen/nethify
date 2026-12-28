@@ -7891,7 +7891,7 @@ async fn nethify_update_pictures() {
     w.desk().extra.appearance = Appearance::Dark;
     w.go(Route::Settings).await;
     w.wait().await;
-    w.desk().updater.preview_offer("1.0.3", 45_000_000);
+    w.desk().updater.preview_offer("1.0.4", 45_000_000);
     for (language, file) in [(crate::i18n::Language::English, "required-update"), (crate::i18n::Language::Turkish, "zorunlu-guncelleme")] {
         crate::i18n::set(language);
         w.frames(10);

@@ -24,6 +24,8 @@ Nethify is a Windows Spotify client built on [Rustify](https://github.com/Davido
 
 After sign-in, Windows checks [GitHub Releases](https://github.com/erbilen/nethify/releases) at startup and every 30 minutes. A required update downloads automatically. Select **Update & Restart** to apply it after SHA-256 verification. If the check fails, you can keep listening. Settings are shared with existing installations in `%LOCALAPPDATA%\nethify`.
 
+![Required update and Apple Music profile badge (preview)](docs/screenshots/required-update.png)
+
 Use stable Rust with the MSVC toolchain and Visual Studio C++ Build Tools.
 
 ```powershell

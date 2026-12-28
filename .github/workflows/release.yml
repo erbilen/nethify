@@ -21,9 +21,9 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           (Get-Content RELEASE_NOTES.md) -replace '^# Nethify .*$', "# Nethify $version" | Set-Content RELEASE_NOTES.md
           $manifest = 'crates/rustify/Cargo.toml'
-          (Get-Content $manifest) -replace '^version = "1.0.3"$', "version = `"$version`"" | Set-Content $manifest
+          (Get-Content $manifest) -replace '^version = "1\.0\.\d+"$', "version = `"$version`"" | Set-Content $manifest
           $lock = Get-Content Cargo.lock -Raw
-          $lock -replace '(name = "nethify"\r?\nversion = ")1\.0\.3"', ('${1}' + $version + '"') | Set-Content Cargo.lock
+          $lock -replace '(name = "nethify"\r?\nversion = ")1\.0\.\d+"', ('${1}' + $version + '"') | Set-Content Cargo.lock
           if ((cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages.Where({ $_.name -eq 'nethify' }).version -ne $version) { throw "Version mismatch" }
       - run: cargo test --locked -p nethify
       - run: cargo build --locked --release -p nethify

@@ -1090,10 +1090,8 @@ impl Updater {
         );
         {
             let mut p = ctx.painter(layer, screen);
-            if !reduce && t > 0.01 {
-                p.blur(screen, 0., 16. * t);
-            }
-            p.fill(screen, 0., Color::black(0.48 * t));
+            // Keep the Apple Music profile notification legible behind the modal.
+            p.fill(screen, 0., Color::black(0.38 * t));
         }
         let panel_rect = area.scale_from_center(1. - 0.05 * (1. - t), 1. - 0.05 * (1. - t));
         let mut clicked_primary = false;
