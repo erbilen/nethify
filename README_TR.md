@@ -10,6 +10,8 @@ Nethify, [Rustify](https://github.com/Davidonchik/rustify) tabanlı bir Windows 
 
 ![Nethify ana sayfası](docs/screenshots/tr/ana-sayfa.jpg)
 
+![Yeat sanatçı sayfası](docs/screenshots/tr/sanatci.jpg)
+
 ## Müzik ve listeler
 
 - Kitaplıkta bir liste menüsünden **Listeleri karıştır** seçeneğini aç. En az iki liste seç. Üç pay seçeneğinin ağırlıkları 1, 2 ve 4. Sıraya en fazla 500 farklı şarkı eklenir.

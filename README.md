@@ -10,6 +10,8 @@ Nethify is a Windows Spotify client built on [Rustify](https://github.com/Davido
 
 ![Home in Nethify](docs/screenshots/ana-sayfa.jpg)
 
+![Yeat artist page](docs/screenshots/sanatci.jpg)
+
 ## Listening and playlists
 
 - Open a playlist menu in your library and choose the playlist mixer. Pick at least two lists. The three shares have weights of 1, 2 and 4. The queue holds up to 500 unique tracks.
