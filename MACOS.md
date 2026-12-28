@@ -1,6 +1,6 @@
-# Rustify for macOS
+# Nethify for macOS
 
-Download the universal DMG or ZIP from [Releases](https://github.com/Davidonchik/rustify/releases/latest).
+Download the universal DMG or ZIP from [Releases](https://github.com/erbilen/nethify/releases/latest).
 Both support Apple Silicon and Intel Macs running macOS 12 or later.
 
 ## Building with GitHub Actions
@@ -22,7 +22,7 @@ For a local build on a Mac with Rust and Xcode Command Line Tools:
 
 ```sh
 cargo build --locked --release --workspace
-ARCH=$(uname -m) bash scripts/package-macos.sh target/release/Rustify target/release/rustify-cli
+ARCH=$(uname -m) bash scripts/package-macos.sh target/release/Nethify target/release/nethify-cli
 ```
 
 This creates a single-architecture app, DMG, and ZIP in `dist/macos/`. With Xcode 26
@@ -36,21 +36,21 @@ The shortest way is one line in the Terminal. It installs the latest version, or
 updates the one you have, and macOS does not ask anything:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Davidonchik/rustify/main/scripts/install-macos.sh | bash
+curl -fsSL https://raw.githubusercontent.com/erbilen/nethify/ana/scripts/install-macos.sh | bash
 ```
 
 [The script](scripts/install-macos.sh) downloads the ZIP of the latest release, compares it
-with `SHA256SUMS.txt`, and puts `Rustify.app` into `Applications`.
+with `SHA256SUMS.txt`, and puts `Nethify.app` into `Applications`.
 
-Or open the `.dmg` and drag **Rustify** into `Applications`. The first time macOS says
-**"Rustify" Not Opened** and that Apple could not verify it. It says so about every app
-without a paid Apple Developer ID, and Rustify is only **ad-hoc signed**. To open it:
+Or open the `.dmg` and drag **Nethify** into `Applications`. The first time macOS says
+**"Nethify" Not Opened** and that Apple could not verify it. It says so about every app
+without a paid Apple Developer ID, and Nethify is only **ad-hoc signed**. To open it:
 
 1. Click **Done**.
 2. Open **System Settings** → **Privacy & Security** and scroll down to **Security**.
-3. Click **Open Anyway** next to Rustify and confirm.
+3. Click **Open Anyway** next to Nethify and confirm.
 
-On macOS 14 and older, right-click `Rustify.app` → **Open** → **Open** is enough.
+On macOS 14 and older, right-click `Nethify.app` → **Open** → **Open** is enough.
 macOS asks only once.
 
 Releases without this message need a Developer ID and notarization
@@ -58,16 +58,16 @@ Releases without this message need a Developer ID and notarization
 
 ## Auto-updates
 
-The app checks GitHub Releases (`/repos/Davidonchik/rustify/releases/latest`)
+The app checks GitHub Releases (`/repos/erbilen/nethify/releases/latest`)
 and shows an iOS-style update sheet with **Update Now** / **Not Now** buttons.
 After downloading and verifying SHA-256, it replaces `.app` from the zip via
 `ditto` using a helper script that waits for the old process to exit, swaps
-`Rustify.app`, and opens the new version.
+`Nethify.app`, and opens the new version.
 
-Because macOS builds are currently ad-hoc signed, updating `Rustify.app` changes
+Because macOS builds are currently ad-hoc signed, updating `Nethify.app` changes
 its code signature. On the first launch after an update, macOS will ask for
-permission to access your `com.rustify.Rustify` Keychain entry. Enter your Mac
-login password and click **Always Allow** so Rustify can unlock your encrypted
+permission to access your `com.nethify.Nethify` Keychain entry. Enter your Mac
+login password and click **Always Allow** so Nethify can unlock your encrypted
 session — future launches of that version will not ask again. This prompt is
 expected and protects your Spotify tokens from being read by other apps.
 
@@ -75,7 +75,7 @@ expected and protects your Spotify tokens from being read by other apps.
 
 - UI: `rust-glass` (wgpu Metal + winit) with native windows and Cmd shortcuts;
 - audio: `cpal` CoreAudio;
-- data: `~/Library/Application Support/rustify` (with `session.json` encrypted using a key stored in the macOS login Keychain);
+- data: `~/Library/Application Support/nethify` (with `session.json` encrypted using a key stored in the macOS login Keychain);
 - local-files folder picker: `osascript` (NSOpenPanel via AppleScript);
 - opening links: `open` (Report, login, and profile links);
 - Discord Rich Presence: Unix sockets (`$TMPDIR/discord-ipc-*` and
@@ -85,9 +85,9 @@ expected and protects your Spotify tokens from being read by other apps.
   Next/Previous, Seek; title, artist, album, and progress appear in Control
   Center and on the Lock Screen;
 - shortcuts in other windows, off until you turn them on in **Settings → Keyboard**. They need no permission;
-- closing the window keeps the music playing. A click on Rustify in the Dock or **Show Rustify** in
+- closing the window keeps the music playing. A click on Nethify in the Dock or **Show Nethify** in
   the menu bar brings it back;
-- `.app` icon: `assets/macos/Rustify.icon`, which opens in Icon Composer, and `assets/rustify.icns`
+- `.app` icon: `assets/macos/Nethify.icon`, which opens in Icon Composer, and `assets/nethify.icns`
   for macOS 15 and older; `Info.plist` is generated by `scripts/package-macos.sh`. On macOS 26 the
   icon follows **System Settings → Appearance → Icon & widget style**: default, dark, clear or tinted.
 

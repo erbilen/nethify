@@ -1,5 +1,5 @@
 {
-  description = "Rustify — independent native Spotify client";
+  description = "Nethify — independent native Spotify client";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -10,7 +10,7 @@
       pkgsFor = system: nixpkgs.legacyPackages.${system};
       version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
 
-      rustifyFor = system:
+      nethifyFor = system:
         let
           pkgs = pkgsFor system;
           inherit (pkgs) lib;
@@ -33,7 +33,7 @@
           ];
         in
         pkgs.rustPlatform.buildRustPackage {
-          pname = "rustify";
+          pname = "nethify";
           inherit version;
           src = self;
 
@@ -41,7 +41,7 @@
           cargoBuildFlags = [ "--workspace" ];
           doCheck = false;
           # The build has no repository to ask.
-          env.RUSTIFY_COMMIT = self.shortRev or self.dirtyShortRev or "";
+          env.NETHIFY_COMMIT = self.shortRev or self.dirtyShortRev or "";
 
           nativeBuildInputs = with pkgs; [
             pkg-config
@@ -62,56 +62,56 @@
           ];
 
           postInstall = ''
-            install -Dm644 assets/rustify_logo.png \
-              $out/share/icons/hicolor/512x512/apps/io.github.davidonchik.Rustify.png
-            install -Dm644 packaging/linux/io.github.davidonchik.Rustify.desktop \
-              $out/share/applications/io.github.davidonchik.Rustify.desktop
-            install -Dm644 packaging/linux/io.github.davidonchik.Rustify.metainfo.xml \
-              $out/share/metainfo/io.github.davidonchik.Rustify.metainfo.xml
+            install -Dm644 assets/nethify_logo.png \
+              $out/share/icons/hicolor/512x512/apps/io.github.erbilen.Nethify.png
+            install -Dm644 packaging/linux/io.github.erbilen.Nethify.desktop \
+              $out/share/applications/io.github.erbilen.Nethify.desktop
+            install -Dm644 packaging/linux/io.github.erbilen.Nethify.metainfo.xml \
+              $out/share/metainfo/io.github.erbilen.Nethify.metainfo.xml
 
-            ln -s Nethify $out/bin/Rustify
+            ln -s Nethify $out/bin/Nethify
             wrapProgram $out/bin/Nethify \
               --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs}
           '';
 
           meta = with lib; {
             description = "Independent native Spotify client with a Liquid Glass UI";
-            homepage = "https://github.com/Davidonchik/rustify";
+            homepage = "https://github.com/erbilen/nethify";
             license = with licenses; [ mit cc-by-nc-sa-40 ];
             platforms = platforms.linux;
-            mainProgram = "Rustify";
+            mainProgram = "Nethify";
           };
         };
     in
     {
       packages = forAllSystems (system:
-        let rustify = rustifyFor system;
+        let nethify = nethifyFor system;
         in {
-          default = rustify;
-          inherit rustify;
+          default = nethify;
+          inherit nethify;
         });
 
       apps = forAllSystems (system:
-        let rustify = rustifyFor system;
+        let nethify = nethifyFor system;
         in {
           default = {
             type = "app";
-            program = "${rustify}/bin/Rustify";
+            program = "${nethify}/bin/Nethify";
           };
         });
 
       devShells = forAllSystems (system:
         let
           pkgs = pkgsFor system;
-          rustify = rustifyFor system;
+          nethify = nethifyFor system;
         in {
           default = pkgs.mkShell {
-            inputsFrom = [ rustify ];
+            inputsFrom = [ nethify ];
           };
         });
 
       overlays.default = final: prev: {
-        rustify = rustifyFor final.stdenv.hostPlatform.system;
+        nethify = nethifyFor final.stdenv.hostPlatform.system;
       };
     };
 }

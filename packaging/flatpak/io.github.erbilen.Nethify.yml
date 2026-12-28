@@ -1,0 +1,45 @@
+app-id: io.github.erbilen.Nethify
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: Nethify
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  - --device=dri
+  - --own-name=org.mpris.MediaPlayer2.nethify
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --filesystem=xdg-music:ro
+  - --filesystem=xdg-run/discord-ipc-0
+modules:
+  - name: nethify
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/nethify/cargo
+        CARGO_NET_OFFLINE: 'true'
+    build-commands:
+      - cargo --offline fetch --locked --manifest-path Cargo.toml --verbose
+      - cargo --offline build --locked --release --workspace --verbose
+      - install -Dm755 target/release/Nethify /app/bin/Nethify
+      - install -Dm755 target/release/nethify-cli /app/bin/nethify-cli
+      - install -Dm644 io.github.erbilen.Nethify.desktop /app/share/applications/io.github.erbilen.Nethify.desktop
+      - install -Dm644 io.github.erbilen.Nethify.metainfo.xml /app/share/metainfo/io.github.erbilen.Nethify.metainfo.xml
+      - install -Dm644 assets/nethify_logo_512.png /app/share/icons/hicolor/512x512/apps/io.github.erbilen.Nethify.png
+      - install -Dm644 LICENSE /app/share/licenses/io.github.erbilen.Nethify/LICENSE
+      - install -Dm644 crates/nethify-core/src/playplay/data/NOTICE.md /app/share/licenses/io.github.erbilen.Nethify/PLAYPLAY_NOTICE.md
+    sources:
+      - type: git
+        url: https://github.com/erbilen/nethify.git
+        tag: v0.2.2
+      - cargo-sources.json
+      - type: file
+        path: io.github.erbilen.Nethify.desktop
+      - type: file
+        path: io.github.erbilen.Nethify.metainfo.xml

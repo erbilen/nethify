@@ -14,18 +14,18 @@ request.
 
 | Path | Contents |
 | --- | --- |
-| `crates/rustify` | Desktop app |
-| `crates/rustify-cli` | Command-line client |
-| `crates/rustify-player` | Queue, playback, and track loading |
-| `crates/rustify-audio` | Decoding, output, and effects |
-| `crates/rustify-core` | Sign-in, Spotify requests, and the audio cache |
-| `crates/rustify-proto` | Spotify message definitions |
+| `crates/nethify` | Desktop app |
+| `crates/nethify-cli` | Command-line client |
+| `crates/nethify-player` | Queue, playback, and track loading |
+| `crates/nethify-audio` | Decoding, output, and effects |
+| `crates/nethify-core` | Sign-in, Spotify requests, and the audio cache |
+| `crates/nethify-proto` | Spotify message definitions |
 | `vendor/rust-glass` | UI library |
 | `themes` | Color themes of the gallery and the guides for themes, see its [README](themes/README.md) |
 
 Please add a test for a bug you fix, and keep tokens, account names, and device
 IDs out of issues and logs. New text in the app needs a translation in every
-file of `crates/rustify/src/i18n`. If your own language is missing, copy a pair
+file of `crates/nethify/src/i18n`. If your own language is missing, copy a pair
 of these files and add it in `i18n/mod.rs`.
 
 On Linux, `scripts/ui-lab.sh walk` clicks through the interface on made-up data
@@ -36,7 +36,7 @@ and saves pictures of it, and `scripts/ui-lab.sh run` opens it in a window.
 - For a theme, which is written in Rust, or a color theme, which is a CSS file
   with colors, give it [themes/AGENTS.md](themes/AGENTS.md).
 - For the rest of the code, give it the
-  [Rustify skill](.agents/skills/rustify/SKILL.md). Assistants that know skills
+  [Nethify skill](.agents/skills/nethify/SKILL.md). Assistants that know skills
   find it on their own. It has the map of the code and the rules a change has to
   follow.
 

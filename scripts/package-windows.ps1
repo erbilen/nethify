@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$version = (Select-String '^version = "([^"]+)"' "$root/crates/rustify/Cargo.toml").Matches[0].Groups[1].Value
+$version = (Select-String '^version = "([^"]+)"' "$root/crates/nethify/Cargo.toml").Matches[0].Groups[1].Value
 $out = New-Item -ItemType Directory -Force -Path "$root/dist/windows"
 $portable = Join-Path $out "Nethify-$version-windows-x86_64.exe"
 $setup = Join-Path $out "Nethify-$version-windows-x86_64-Setup.exe"

@@ -7,6 +7,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      NETHIFY_DISCORD_CLIENT_ID: ${{ vars.NETHIFY_DISCORD_CLIENT_ID }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -20,7 +22,7 @@ jobs:
           $version = "1.0.$(2 + [int]$env:GITHUB_RUN_NUMBER)"
           "version=$version" >> $env:GITHUB_OUTPUT
           (Get-Content RELEASE_NOTES.md) -replace '^# Nethify .*$', "# Nethify $version" | Set-Content RELEASE_NOTES.md
-          $manifest = 'crates/rustify/Cargo.toml'
+          $manifest = 'crates/nethify/Cargo.toml'
           (Get-Content $manifest) -replace '^version = "1\.0\.\d+"$', "version = `"$version`"" | Set-Content $manifest
           $lock = Get-Content Cargo.lock -Raw
           $lock -replace '(name = "nethify"\r?\nversion = ")1\.0\.\d+"', ('${1}' + $version + '"') | Set-Content Cargo.lock

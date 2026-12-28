@@ -1,10 +1,10 @@
-name: rustify
-title: Rustify
+name: nethify
+title: Nethify
 base: core24
 version: '0.2.2'
 summary: Independent Spotify client with Liquid Glass UI
 description: |
-  Rustify is an independent native Spotify client written in Rust with its
+  Nethify is an independent native Spotify client written in Rust with its
   own playback engine, catalog, and Liquid Glass interface.
 
   It supports browsing, search, library, playlists, queue/autoplay, lyrics,
@@ -13,28 +13,28 @@ description: |
 grade: stable
 confinement: strict
 license: MIT AND CC-BY-NC-SA-4.0
-website: https://github.com/Davidonchik/rustify
-source-code: https://github.com/Davidonchik/rustify
-issues: https://github.com/Davidonchik/rustify/issues
+website: https://github.com/erbilen/nethify
+source-code: https://github.com/erbilen/nethify
+issues: https://github.com/erbilen/nethify/issues
 platforms:
   amd64:
     build-on: [amd64]
     build-for: [amd64]
 
 apps:
-  rustify:
+  nethify:
     command: bin/Nethify
     extensions: [gnome]
-    common-id: io.github.davidonchik.Rustify
-    desktop: usr/share/applications/io.github.davidonchik.Rustify.desktop
+    common-id: io.github.erbilen.Nethify
+    desktop: usr/share/applications/io.github.erbilen.Nethify.desktop
     plugs:
       - network
       - audio-playback
       - home
       - removable-media
       - mpris
-  rustify-cli:
-    command: bin/rustify-cli
+  nethify-cli:
+    command: bin/nethify-cli
     plugs:
       - network
       - home
@@ -49,15 +49,15 @@ parts:
     override-build: |
       curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
         sh -s -- -y --profile minimal --default-toolchain stable
-  rustify:
+  nethify:
     after: [rust-deps]
     plugin: rust
     source: .
     rust-channel: "none"
     # Built with --locked.
     rust-path:
-      - crates/rustify
-      - crates/rustify-cli
+      - crates/nethify
+      - crates/nethify-cli
     build-packages:
       - build-essential
       - pkg-config
@@ -82,14 +82,14 @@ parts:
       - libgcc-s1
     override-build: |
       craftctl default
-      install -Dm644 packaging/linux/io.github.davidonchik.Rustify.desktop \
-        "$CRAFT_PART_INSTALL/usr/share/applications/io.github.davidonchik.Rustify.desktop"
-      install -Dm644 packaging/linux/io.github.davidonchik.Rustify.metainfo.xml \
-        "$CRAFT_PART_INSTALL/usr/share/metainfo/io.github.davidonchik.Rustify.metainfo.xml"
-      install -Dm644 assets/rustify_logo_512.png \
-        "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/io.github.davidonchik.Rustify.png"
-      install -Dm644 LICENSE "$CRAFT_PART_INSTALL/usr/share/doc/rustify/LICENSE"
-      if [ -f crates/rustify-core/src/playplay/data/NOTICE.md ]; then
-        install -Dm644 crates/rustify-core/src/playplay/data/NOTICE.md \
-          "$CRAFT_PART_INSTALL/usr/share/doc/rustify/PLAYPLAY_NOTICE.md"
+      install -Dm644 packaging/linux/io.github.erbilen.Nethify.desktop \
+        "$CRAFT_PART_INSTALL/usr/share/applications/io.github.erbilen.Nethify.desktop"
+      install -Dm644 packaging/linux/io.github.erbilen.Nethify.metainfo.xml \
+        "$CRAFT_PART_INSTALL/usr/share/metainfo/io.github.erbilen.Nethify.metainfo.xml"
+      install -Dm644 assets/nethify_logo_512.png \
+        "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/io.github.erbilen.Nethify.png"
+      install -Dm644 LICENSE "$CRAFT_PART_INSTALL/usr/share/doc/nethify/LICENSE"
+      if [ -f crates/nethify-core/src/playplay/data/NOTICE.md ]; then
+        install -Dm644 crates/nethify-core/src/playplay/data/NOTICE.md \
+          "$CRAFT_PART_INSTALL/usr/share/doc/nethify/PLAYPLAY_NOTICE.md"
       fi

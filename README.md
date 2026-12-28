@@ -4,13 +4,15 @@
 
 [English](README.md) · [Türkçe](README_TR.md)
 
-Nethify is a Windows Spotify client built on [Rustify](https://github.com/Davidonchik/rustify). It includes its own player and the Apple Music theme.
+Nethify is a Windows Spotify client written in Rust. It includes its own player and the Apple Music theme.
 
 [Download for Windows x64](https://github.com/erbilen/nethify/releases/latest) · Choose **Setup** or **Kurulum** to install, or the standalone EXE for portable use.
 
 ![Home in Nethify](docs/screenshots/ana-sayfa.jpg)
 
 ![Yeat artist page](docs/screenshots/sanatci.jpg)
+
+To share activity under the Nethify name, set `NETHIFY_DISCORD_CLIENT_ID` to your Nethify Discord application ID at build time or runtime. Spotify integration uses its own activity settings.
 
 ## Listening and playlists
 
@@ -38,4 +40,4 @@ cargo build --release --locked -p nethify
 
 The portable and setup files are in `dist/windows`. Each successful push build on `ana` publishes a new Windows release. See the [workflow](.github/workflows/release.yml).
 
-[MIT license](LICENSE) · [Third-party playback resources, CC BY-NC-SA 4.0](crates/rustify-core/src/playplay/data/NOTICE.md) · [Reading data](crates/rustify-core/src/readings/data/NOTICE.md)
+[MIT license](LICENSE) · [Third-party playback resources, CC BY-NC-SA 4.0](crates/nethify-core/src/playplay/data/NOTICE.md) · [Reading data](crates/nethify-core/src/readings/data/NOTICE.md)

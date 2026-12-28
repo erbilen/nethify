@@ -53,7 +53,7 @@ You need Rust, a computer that can run the app, and a way to look at its window.
 
 ### Where a theme is in the code
 
-In the code a theme is a `Skin`. All paths are in `crates/rustify/src`, unless they say something else.
+In the code a theme is a `Skin`. All paths are in `crates/nethify/src`, unless they say something else.
 
 | Place | What goes there |
 | --- | --- |

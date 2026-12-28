@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Nethify
+GenericName=Music Player
+Comment=Independent Spotify client
+Exec=Nethify
+Icon=io.github.erbilen.Nethify
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;spotify;player;streaming;
+StartupNotify=true
+StartupWMClass=io.github.erbilen.Nethify

@@ -4,13 +4,15 @@
 
 [English](README.md) · [Türkçe](README_TR.md)
 
-Nethify, [Rustify](https://github.com/Davidonchik/rustify) tabanlı bir Windows Spotify istemcisidir. Kendi oynatıcısını ve Apple Music temasını içerir.
+Nethify, Rust ile yazılmış bir Windows Spotify istemcisidir. Kendi oynatıcısını ve Apple Music temasını içerir.
 
 [Windows x64 için indir](https://github.com/erbilen/nethify/releases/latest) · Kurmak için **Setup** veya **Kurulum** yazan dosyayı, taşınabilir kullanım için diğer EXE dosyasını seç.
 
 ![Nethify ana sayfası](docs/screenshots/tr/ana-sayfa.jpg)
 
 ![Yeat sanatçı sayfası](docs/screenshots/tr/sanatci.jpg)
+
+Discord’da Nethify adıyla etkinlik paylaşmak için Nethify Discord uygulamasının ID değerini derleme veya çalışma ortamında `NETHIFY_DISCORD_CLIENT_ID` olarak ayarla. Spotify bağlantısı kendi etkinlik ayarlarını kullanır.
 
 ## Müzik ve listeler
 
@@ -38,4 +40,4 @@ cargo build --release --locked -p nethify
 
 Taşınabilir uygulama ve kurulum dosyası `dist/windows` klasörüne yazılır. `ana` dalına gönderilen her başarılı derleme yeni bir Windows sürümü yayımlar. [Yayın iş akışını incele](.github/workflows/release.yml).
 
-[MIT lisansı](LICENSE) · [Üçüncü taraf oynatma kaynakları, CC BY-NC-SA 4.0](crates/rustify-core/src/playplay/data/NOTICE.md) · [Okunuş verileri](crates/rustify-core/src/readings/data/NOTICE.md)
+[MIT lisansı](LICENSE) · [Üçüncü taraf oynatma kaynakları, CC BY-NC-SA 4.0](crates/nethify-core/src/playplay/data/NOTICE.md) · [Okunuş verileri](crates/nethify-core/src/readings/data/NOTICE.md)
