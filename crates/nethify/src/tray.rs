@@ -892,6 +892,8 @@ mod imp {
 
 #[cfg(windows)]
 pub(crate) mod thumbnail;
+#[cfg(windows)]
+pub(crate) use imp::push as island_command;
 
 #[cfg(windows)]
 mod imp {
@@ -1093,7 +1095,7 @@ mod imp {
         }
     }
 
-    fn push(command: Command) {
+    pub(crate) fn push(command: Command) {
         if let Ok(mut queue) = QUEUE.lock() {
             if queue.len() < 8 {
                 queue.push_back(command);

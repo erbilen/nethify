@@ -975,7 +975,7 @@ impl Updater {
     pub fn show(&mut self, ctx: &mut Context, reduce: bool) -> bool {
         let now = ctx.time;
         if let Some(last) = self.last_check.filter(|_| self.offer.is_none() && !self.checking()) {
-            let remaining = Duration::from_secs(1800).saturating_sub(last.elapsed());
+            let remaining = Duration::from_secs(15 * 60).saturating_sub(last.elapsed());
             if remaining.is_zero() {
                 self.check(false);
             } else {

@@ -26,7 +26,7 @@ To share activity under the Nethify name, set `NETHIFY_DISCORD_CLIENT_ID` to you
 
 ## Updates and local builds
 
-After sign-in, Windows checks [GitHub Releases](https://github.com/erbilen/nethify/releases) at startup and every 30 minutes. A required update downloads automatically. Select **Update & Restart** to apply it after SHA-256 verification. If the check fails, you can keep listening. Settings are shared with existing installations in `%LOCALAPPDATA%\nethify`.
+After sign-in, Windows checks [GitHub Releases](https://github.com/erbilen/nethify/releases) at startup and every 15 minutes. A required update downloads automatically. Select **Update & Restart** to apply it after SHA-256 verification. If the check fails, you can keep listening. Settings are shared with existing installations in `%LOCALAPPDATA%\nethify`.
 
 ![Required update and Apple Music profile badge (preview)](docs/screenshots/required-update.png)
 
