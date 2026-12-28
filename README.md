@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/rustify_logo_512.png" width="104" alt="Nethify logo">
+  <img src="assets/nethify_logo_512.png" width="104" alt="Nethify logo">
 </p>
 
 <h1 align="center">Nethify</h1>
@@ -117,7 +117,7 @@ The key is yours alone. Do not share it.
 You need Rust 1.90 or newer.
 
 ```sh
-cargo build --release -p rustify
+cargo build --release -p nethify
 ```
 
 The result is `target/release/Nethify.exe`.

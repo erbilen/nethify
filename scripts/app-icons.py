@@ -114,8 +114,8 @@ def ico(images):
 
 
 # The usual one is where the packages take it from.
-(ASSETS / "rustify_logo.png").write_bytes(png(mark(1024, "glass")))
+(ASSETS / "nethify_logo.png").write_bytes(png(mark(1024, "glass")))
 for look in LOOKS:
     usual = look == "glass"
-    (ASSETS / ("rustify_logo_512.png" if usual else f"icons/{look}.png")).write_bytes(png(mark(512, look)))
-    (ASSETS / ("rustify.ico" if usual else f"icons/{look}.ico")).write_bytes(ico([mark(n, look) for n in SIZES]))
+    (ASSETS / ("nethify_logo_512.png" if usual else f"icons/{look}.png")).write_bytes(png(mark(512, look)))
+    (ASSETS / ("nethify.ico" if usual else f"icons/{look}.ico")).write_bytes(ico([mark(n, look) for n in SIZES]))

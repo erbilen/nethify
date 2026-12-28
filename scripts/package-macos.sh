@@ -22,7 +22,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 install -m 755 "$BIN" "$APP/Contents/MacOS/Rustify"
 install -m 755 "$CLI" "$APP/Contents/MacOS/rustify-cli"
-install -m 644 "$ROOT/assets/rustify.icns" "$APP/Contents/Resources/rustify.icns"
+install -m 644 "$ROOT/assets/nethify.icns" "$APP/Contents/Resources/nethify.icns"
 install -m 644 "$ROOT/MACOS.md" "$APP/Contents/Resources/README.md" 2>/dev/null || true
 
 # The icon of macOS 26 is made of layers, and only Xcode 26 can build it. Older systems take the .icns, and
@@ -64,7 +64,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <key>CFBundleExecutable</key>
     <string>Rustify</string>
     <key>CFBundleIconFile</key>
-    <string>rustify.icns</string>
+    <string>nethify.icns</string>
     ${ICON_NAME}
     <key>CFBundleIdentifier</key>
     <string>com.rustify.Rustify</string>

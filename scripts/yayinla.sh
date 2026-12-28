@@ -2,7 +2,7 @@
 # Depodaki sürüme (Releases) konacak dosyaları hazırlar ve imzalar.
 # Kendisi bir şey göndermez.
 #   scripts/yayinla.sh
-# Önce SURUM.md yazılır, Cargo.toml ile RELEASE_NOTES.md'de sürüm artırılır, sonra `cargo build --release -p rustify`.
+# Önce SURUM.md yazılır, Cargo.toml ile RELEASE_NOTES.md'de sürüm artırılır, sonra `cargo build --release -p nethify`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 key="${NETHIFY_IMZA:-$HOME/.nethify/imza.pem}"
@@ -27,7 +27,7 @@ openssl pkeyutl -sign -rawin -inkey "$key" -in "$out/json" -out "$out/imza"
 { base64 -w0 "$out/imza"; echo; cat "$out/json"; } > "$out/surum.txt"
 # Uygulamadaki anahtarla aynı mı? Değilse kurulu uygulamalar bu sürümü kabul etmez.
 pub=$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | base64)
-grep -qF "$pub" crates/rustify/src/updater.rs || { echo "imza anahtarı uygulamadakiyle eşleşmiyor"; exit 1; }
+grep -qF "$pub" crates/nethify/src/updater.rs || { echo "imza anahtarı uygulamadakiyle eşleşmiyor"; exit 1; }
 rm "$out/json" "$out/imza"
 echo "hazır: $out"
 echo "Kod gönderildikten sonra GitHub'da v$version etiketli bir sürüm açılır, bu klasördeki üç dosya eklenir."

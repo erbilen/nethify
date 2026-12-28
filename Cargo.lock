@@ -2039,6 +2039,93 @@ dependencies = [
 ]
 
 [[package]]
+name = "nethify"
+version = "1.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "block2 0.6.2",
+ "flate2",
+ "futures-util",
+ "image",
+ "libc",
+ "nethify-core",
+ "nethify-player",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "objc2-media-player",
+ "protobuf",
+ "protobuf-codegen",
+ "reqwest",
+ "ring",
+ "rust-glass",
+ "rust_h264",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "uuid",
+ "windows",
+ "windows-registry",
+ "winresource",
+ "x11rb",
+ "zbus",
+]
+
+[[package]]
+name = "nethify-audio"
+version = "1.0.1"
+dependencies = [
+ "claxon",
+ "cpal",
+ "futures",
+ "lewton",
+ "libc",
+ "pulseaudio",
+ "serde",
+ "symphonia",
+]
+
+[[package]]
+name = "nethify-core"
+version = "1.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "nethify-audio",
+ "nethify-proto",
+ "quick-xml",
+ "reqwest",
+ "ring",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "windows-sys 0.61.2",
+ "zeroize",
+]
+
+[[package]]
+name = "nethify-player"
+version = "1.0.1"
+dependencies = [
+ "nethify-audio",
+ "nethify-core",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "nethify-proto"
+version = "1.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nom"
 version = "8.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3170,93 +3257,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92"
 dependencies = [
  "semver",
-]
-
-[[package]]
-name = "rustify"
-version = "1.0.1"
-dependencies = [
- "base64 0.22.1",
- "block2 0.6.2",
- "flate2",
- "futures-util",
- "image",
- "libc",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "objc2-media-player",
- "protobuf",
- "protobuf-codegen",
- "reqwest",
- "ring",
- "rust-glass",
- "rust_h264",
- "rustify-core",
- "rustify-player",
- "serde",
- "serde_json",
- "tokio",
- "tokio-tungstenite",
- "uuid",
- "windows",
- "windows-registry",
- "winresource",
- "x11rb",
- "zbus",
-]
-
-[[package]]
-name = "rustify-audio"
-version = "1.0.1"
-dependencies = [
- "claxon",
- "cpal",
- "futures",
- "lewton",
- "libc",
- "pulseaudio",
- "serde",
- "symphonia",
-]
-
-[[package]]
-name = "rustify-core"
-version = "1.0.1"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "quick-xml",
- "reqwest",
- "ring",
- "rustify-audio",
- "rustify-proto",
- "security-framework",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "windows-sys 0.61.2",
- "zeroize",
-]
-
-[[package]]
-name = "rustify-player"
-version = "1.0.1"
-dependencies = [
- "rustify-audio",
- "rustify-core",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "rustify-proto"
-version = "1.0.1"
-dependencies = [
- "serde",
- "serde_json",
 ]
 
 [[package]]

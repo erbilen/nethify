@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 lab=$PWD/target/ui-lab
 data=$lab/fixture
-flags=(--locked --offline -p rustify --features lab)
+flags=(--locked --offline -p nethify --features lab)
 if [ -n "${RELEASE:-}" ]; then
     # A folder of its own, so a build with lab code never lies where releases are made.
     flags+=(--release --target-dir target/lab)
@@ -27,17 +27,17 @@ fi
 # Settings the app would otherwise ask about, and a silent file for every song.
 profile=$(mktemp -d "$lab/run.XXXX")
 trap 'rm -rf "$profile"' EXIT
-mkdir -p "$profile/data/rustify" "$profile/cache/audio"
-echo '{"no_connect":true,"discord_migrated":true,"discord":false,"search_history_v2":true,"lyric_size":1,"close_behavior":"Quit"}' > "$profile/data/rustify/interface.json"
+mkdir -p "$profile/data/nethify" "$profile/cache/audio"
+echo '{"no_connect":true,"discord_migrated":true,"discord":false,"search_history_v2":true,"lyric_size":1,"close_behavior":"Quit"}' > "$profile/data/nethify/interface.json"
 # Without it every start would open with the release notes.
-sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml > "$profile/data/rustify/last-version"
+sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml > "$profile/data/nethify/last-version"
 for album in water ferry oda harbor mikro quiet arcade towers hills rain lime ember; do
     for n in {0..9}; do
         ln "$data/silence.ogg" "$profile/cache/audio/$album$n.auto.ogg"
         echo 2 > "$profile/cache/audio/$album$n.auto.fmt"
     done
 done
-export XDG_DATA_HOME=$profile/data RUSTIFY_CACHE=$profile/cache RUSTIFY_FIXTURE=$data
+export XDG_DATA_HOME=$profile/data NETHIFY_CACHE=$profile/cache NETHIFY_FIXTURE=$data
 export SPOTIFY_ACCESS_TOKEN=fixture DBUS_SESSION_BUS_ADDRESS=disabled:
 
 case ${1:-} in

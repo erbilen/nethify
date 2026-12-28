@@ -62,7 +62,7 @@
           ];
 
           postInstall = ''
-            install -Dm644 assets/rustify_logo.png \
+            install -Dm644 assets/nethify_logo.png \
               $out/share/icons/hicolor/512x512/apps/io.github.davidonchik.Rustify.png
             install -Dm644 packaging/linux/io.github.davidonchik.Rustify.desktop \
               $out/share/applications/io.github.davidonchik.Rustify.desktop

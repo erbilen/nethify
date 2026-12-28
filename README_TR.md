@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/rustify_logo_512.png" width="104" alt="Nethify logosu">
+  <img src="assets/nethify_logo_512.png" width="104" alt="Nethify logosu">
 </p>
 
 <h1 align="center">Nethify</h1>
@@ -119,7 +119,7 @@ Anahtar sana özeldir, kimseyle paylaşma.
 Rust 1.90 ya da yenisi gerekir.
 
 ```sh
-cargo build --release -p rustify
+cargo build --release -p nethify
 ```
 
 Çıkan dosya: `target/release/Nethify.exe`.
