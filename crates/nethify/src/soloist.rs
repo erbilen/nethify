@@ -18,8 +18,31 @@ pub const DEVICE: &str = "Nethify";
 /// Bir istekte en çok bu kadar şarkı gider.
 const WINDOW: usize = 500;
 
+/// Şarkıların çalması için eksik olan adım.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// Soloist iniyor.
+    Loading,
+    Failed,
+    Key,
+    Saving,
+    /// Spotify'da cihazlardan seçilmesi bekleniyor.
+    Pair,
+}
+
 #[derive(Default)]
 struct State {
+    step: Option<Step>,
+    /// Son girilen anahtar kabul edilmedi.
+    wrong: bool,
+    /// Anahtar şimdi girildi, giriş bekleniyor.
+    fresh: bool,
+    /// Anahtar yazılırken Soloist açılmaz.
+    hold: bool,
+    /// Kullanıcı yeniden denemek isteyince artar.
+    again: u64,
+    /// Hazır değilken bir şarkı çalınmak istendi.
+    wanted: bool,
     connected: bool,
     logged_in: bool,
     active: bool,
@@ -209,11 +232,15 @@ impl Soloist {
         }
         match v["type"].as_str().unwrap_or_default() {
             "auth_state" => {
-                let on = v["logged_in"].as_bool().unwrap_or_default();
-                if !on && !s.logged_in {
-                    s.problem = Some("Soloist'e giriş yok: Spotify uygulamasında cihazlardan \"Nethify\"i seç.");
+                s.logged_in = v["logged_in"].as_bool().unwrap_or_default();
+                if s.logged_in {
+                    s.fresh = false;
+                    if matches!(s.step, Some(Step::Saving | Step::Pair)) {
+                        s.step = None
+                    }
+                } else if s.fresh {
+                    s.step = Some(Step::Pair)
                 }
-                s.logged_in = on
             }
             "track_changed" => s.changes += 1,
             "error" => {
@@ -231,8 +258,19 @@ impl Soloist {
         for ask in ["get_auth_state", "get_state"] {
             socket.send(Message::text(json!({"type": "command", "command": ask}).to_string())).await.ok()?;
         }
+        // Kayıtlı girişle açılırken birkaç saniye giriş yokmuş gibi görünür.
+        let late = tokio::time::sleep(Duration::from_secs(20));
+        tokio::pin!(late);
+        let mut waited = false;
         loop {
             tokio::select! {
+                _ = &mut late, if !waited => {
+                    waited = true;
+                    let mut s = lock(&self.state);
+                    if !s.logged_in && s.step.is_none_or(|step| step == Step::Saving) {
+                        s.step = Some(Step::Pair)
+                    }
+                }
                 cmd = rx.recv() => socket.send(Message::text(cmd?.to_string())).await.ok()?,
                 got = socket.next() => match got?.ok()? {
                     Message::Text(t) => if let Ok(v) = serde_json::from_str(t.as_str()) { self.hear(&v) },
@@ -242,22 +280,32 @@ impl Soloist {
             }
         }
     }
+    fn need(&self, step: Step) {
+        lock(&self.state).step = Some(step)
+    }
+    /// Kullanıcı yeniden deneyene ya da anahtar girene kadar bekler.
+    async fn wait_again(&self) {
+        let before = lock(&self.state).again;
+        while lock(&self.state).again == before {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    }
     async fn run(&self, mut rx: UnboundedReceiver<Value>) {
         if folder().is_none_or(|d| d == crate::soloist_files::own_dir()) {
             crate::soloist_files::adopt_from_shortcut();
         }
-        let dir = match folder() {
-            Some(dir) => dir,
-            None => {
-                self.problem("Şarkı çalar (Soloist) Spotify'dan indiriliyor, birazdan hazır.");
-                let dir = crate::soloist_files::own_dir();
-                if let Err(e) = crate::soloist_files::renew(&dir).await {
-                    log(&format!("soloist indirilemedi: {e}"));
-                    return self.problem("Soloist indirilemedi. İnterneti denetleyip uygulamayı yeniden aç.");
-                }
-                dir
+        let dir = loop {
+            if let Some(dir) = folder() {
+                break dir;
+            }
+            self.need(Step::Loading);
+            if let Err(e) = crate::soloist_files::renew(&crate::soloist_files::own_dir()).await {
+                log(&format!("soloist indirilemedi: {e}"));
+                self.need(Step::Failed);
+                self.wait_again().await;
             }
         };
+        lock(&self.state).step = None;
         let mut renewed = false;
         // Uygulamanın eski adıyla açık kalan, Spotify'da o adla görünür ve komutlar ona ulaşmaz.
         if std::fs::read_to_string(name_file(&dir)).ok().as_deref() != Some(DEVICE) {
@@ -265,6 +313,18 @@ impl Soloist {
         }
         let mut fails = 0;
         loop {
+            if lock(&self.state).hold {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            }
+            if !crate::soloist_files::has_login(&dir) {
+                self.need(Step::Key);
+                self.wait_again().await;
+                // Beklerken basılanlar birden çalmasın.
+                while rx.try_recv().is_ok() {}
+                fails = 0;
+                continue;
+            }
             // Açık kalmış olan da olur.
             if let Some(port) = port(&dir) {
                 self.talk(port, &mut rx).await;
@@ -272,7 +332,10 @@ impl Soloist {
                 if std::mem::take(&mut s.connected) {
                     fails = 0;
                 }
-                (s.active, s.playing) = (false, false);
+                (s.active, s.playing, s.logged_in) = (false, false, false);
+                if s.hold {
+                    continue;
+                }
             }
             let ended = lock(&self.child).as_mut().map(|c| c.try_wait().ok().flatten());
             match ended {
@@ -293,11 +356,22 @@ impl Soloist {
                 }
                 _ => {
                     fails += 1;
-                    if fails > 1 && !crate::soloist_files::has_login(&dir) {
-                        return self.problem("Soloist anahtarı girilmemiş. Anahtar girilene kadar Spotify şarkıları çalmaz.");
-                    }
                     if fails > 5 {
-                        return self.problem("Soloist açılamadı, şarkılar çalmayacak.");
+                        // Yeni girilen anahtarla açılmıyorsa sorun büyük olasılıkla ondadır.
+                        let fresh = {
+                            let mut s = lock(&self.state);
+                            let fresh = std::mem::take(&mut s.fresh);
+                            if fresh {
+                                (s.step, s.wrong) = (Some(Step::Key), true)
+                            }
+                            fresh
+                        };
+                        if !fresh {
+                            self.problem("Soloist açılamadı, şarkılar çalmayacak.");
+                        }
+                        self.wait_again().await;
+                        fails = 0;
+                        continue;
                     }
                     match open(&dir) {
                         Ok(child) => *lock(&self.child) = Some(child),
@@ -340,6 +414,57 @@ pub fn close() {
             stop_left(&dir);
         }
     }
+}
+
+/// Eksik adım ve son anahtarın reddedilip reddedilmediği.
+pub fn step() -> (Option<Step>, bool) {
+    if cfg!(any(test, feature = "lab")) {
+        return (None, false);
+    }
+    SOLOIST.get().map_or((None, false), |s| {
+        let s = lock(&s.state);
+        (s.step, s.wrong)
+    })
+}
+
+/// Hazır değilken bir şarkı çalınmak istendiyse bir kez `true`.
+pub fn wanted() -> bool {
+    SOLOIST.get().is_some_and(|s| std::mem::take(&mut lock(&s.state).wanted))
+}
+
+pub fn retry() {
+    if let Some(s) = SOLOIST.get() {
+        lock(&s.state).again += 1
+    }
+}
+
+/// Anahtarı kaydeder ve Soloist'i onunla yeniden açar.
+pub fn save_key(key: String) {
+    let Some(s) = SOLOIST.get().cloned() else { return };
+    {
+        let mut st = lock(&s.state);
+        (st.step, st.wrong, st.hold) = (Some(Step::Saving), false, true);
+    }
+    std::thread::spawn(move || {
+        let saved = folder().ok_or_else(|| "soloist yok".to_string()).and_then(|dir| {
+            if let Some(mut child) = lock(&s.child).take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            stop_left(&dir);
+            crate::soloist_files::save_key(&dir, &key)
+        });
+        let mut st = lock(&s.state);
+        (st.hold, st.again) = (false, st.again + 1);
+        match saved {
+            Ok(()) => (st.fresh, st.logged_in) = (true, false),
+            Err(e) => {
+                (st.step, st.wrong) = (Some(Step::Key), true);
+                drop(st);
+                log(&format!("anahtar kaydedilemedi: {e}"));
+            }
+        }
+    });
 }
 
 /// Ekranda gösterilecek bir sorun bildirir.
@@ -447,6 +572,7 @@ fn play(s: &Arc<Soloist>, player: &Player, remote: &Remote, context: &str, track
     }
     let asked = {
         let mut st = lock(&s.state);
+        st.wanted = st.step.is_some();
         st.asked += 1;
         st.asked
     };

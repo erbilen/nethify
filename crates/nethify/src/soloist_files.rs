@@ -4,7 +4,7 @@ use nethify_core::user_data;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 const FROM: &str = "https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip";
 const MOST: u64 = 100 * 1024 * 1024;
@@ -30,10 +30,33 @@ fn renew_now(dir: &Path) -> Result<(), String> {
     done
 }
 
-/// Soloist anahtarı bu klasöre girilmiş mi? Dosyaların içine bakılmaz: anahtarsız açılan Soloist
-/// `veri`de yalnız `crashpad` bırakır.
+/// Anahtarsız açılan Soloist'in de `veri`de bıraktıkları.
+const WITHOUT_KEY: [&str; 6] = ["crashpad", ".device_id", ".lock", "soloist.pid", "ws.addr", "ws.port"];
+
+/// Soloist anahtarı bu klasöre girilmiş mi? Dosyaların içine bakılmaz.
 pub fn has_login(dir: &Path) -> bool {
-    fs::read_dir(dir.join("veri")).is_ok_and(|files| files.flatten().any(|f| f.file_name() != "crashpad"))
+    fs::read_dir(dir.join("veri")).is_ok_and(|files| files.flatten().any(|f| !WITHOUT_KEY.iter().any(|n| f.file_name() == *n)))
+}
+
+/// Anahtarı Soloist'in kendisine kaydettirir. Komut satırında görünmesin diye girişinden verilir.
+pub fn save_key(dir: &Path, key: &str) -> Result<(), String> {
+    fs::create_dir_all(dir.join("veri")).map_err(|e| e.to_string())?;
+    let mut cmd = Command::new(dir.join("program").join("soloist.exe"));
+    cmd.current_dir(dir).args(["setup-api-key", "--data-dir", "veri"]);
+    cmd.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
+    let mut child = hidden(&mut cmd).spawn().map_err(|e| e.to_string())?;
+    let sent = child.stdin.take().map_or(Ok(()), |mut i| i.write_all(format!("{key}\n").as_bytes()));
+    for _ in 0..200 {
+        match child.try_wait() {
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
+            Ok(Some(done)) if done.success() => return sent.map_err(|e| e.to_string()),
+            Ok(Some(done)) => return Err(format!("cikis {:?}", done.code())),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Err("sure doldu".into())
 }
 
 /// Kurulumsuz açılan uygulama, girişi masaüstündeki kısayolun gösterdiği kopyadan alır.
@@ -183,6 +206,8 @@ mod tests {
         fs::write(from.join("veri").join("alt").join("a"), "1").unwrap();
         // Anahtarsız bir ilk açılıştan kalan klasör engel olmaz.
         fs::create_dir_all(to.join("veri").join("crashpad")).unwrap();
+        fs::write(to.join("veri").join(".lock"), "").unwrap();
+        fs::write(to.join("veri").join(".device_id"), "x").unwrap();
         assert!(!has_login(&to) && has_login(&from));
         copy_to(&from, &to).unwrap();
         assert_eq!(fs::read_to_string(to.join("veri").join("alt").join("a")).unwrap(), "1");

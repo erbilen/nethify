@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Перевірте з’єднання й спробуйте ще раз.",
  "No listening activity": "Немає активності прослуховування",
  "What the people you follow play on Spotify shows here.": "Тут буде те, що слухають у Spotify люди, на яких ви підписані.",
- "now": "зараз"
+ "now": "зараз",
+ "Set up playback": "Налаштування відтворення",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Пісні відтворює Soloist, власний програвач Spotify. Йому один раз потрібен ваш особистий ключ.",
+ "Get a key": "Отримати ключ",
+ "Paste your key here": "Вставте ключ сюди",
+ "The key stays on this computer. Spotify Premium is required.": "Ключ залишається на цьому комп’ютері. Потрібен Spotify Premium.",
+ "Finish": "Готово",
+ "Choose Nethify in Spotify": "Виберіть Nethify у Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Відкрийте Spotify на телефоні або комп’ютері в тій самій мережі, увімкніть щось і виберіть «Nethify» у списку пристроїв.",
+ "Change key": "Змінити ключ",
+ "This key can’t be used. Copy it again.": "Цей ключ не підходить. Скопіюйте його ще раз.",
+ "Downloading Spotify’s player…": "Завантажується програвач Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Не вдалося завантажити програвач Spotify. Перевірте з’єднання.",
+ "Everything is ready. Enjoy the music!": "Усе готово. Приємного прослуховування!"
 }

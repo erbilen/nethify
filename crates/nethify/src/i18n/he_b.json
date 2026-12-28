@@ -985,5 +985,18 @@
  "Check your connection and try again.": "יש לבדוק את החיבור ולנסות שוב.",
  "No listening activity": "אין פעילות האזנה",
  "What the people you follow play on Spotify shows here.": "כאן יופיע מה שמנגנים ב-Spotify האנשים שבמעקב שלך.",
- "now": "עכשיו"
+ "now": "עכשיו",
+ "Set up playback": "הגדרת ההשמעה",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "את השירים מנגן Soloist, הנגן של Spotify עצמה. הוא צריך את המפתח האישי שלך פעם אחת.",
+ "Get a key": "קבלת מפתח",
+ "Paste your key here": "הדביקו כאן את המפתח",
+ "The key stays on this computer. Spotify Premium is required.": "המפתח נשאר במחשב הזה. נדרש Spotify Premium.",
+ "Finish": "סיום",
+ "Choose Nethify in Spotify": "בחרו Nethify ב-Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "פתחו את Spotify בטלפון או במחשב באותה רשת, נגנו משהו ובחרו “Nethify” ברשימת המכשירים.",
+ "Change key": "החלפת מפתח",
+ "This key can’t be used. Copy it again.": "אי אפשר להשתמש במפתח הזה. העתיקו אותו שוב.",
+ "Downloading Spotify’s player…": "הנגן של Spotify יורד…",
+ "Couldn’t download Spotify’s player. Check your connection.": "לא ניתן להוריד את הנגן של Spotify. בדקו את החיבור.",
+ "Everything is ready. Enjoy the music!": "הכול מוכן. האזנה נעימה!"
 }

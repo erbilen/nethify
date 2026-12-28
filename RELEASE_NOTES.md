@@ -1,7 +1,8 @@
-# Nethify 1.0.2
+# Nethify 1.1.0
 
 ## What’s new
 
+- **Kolay kurulum:** Soloist anahtarı artık Nethify'ın içinden, adım adım giriliyor. Komut yazmak gerekmez.
 - **Listeden çalma:** Uygulama yeni açıldıysa sıraya önceki listenin şarkıları karışabiliyordu, düzeltildi.
 - **Kurulum:** Kurulumsuz sürümden geçerken Soloist girişi ve Windows ile açılma seçimi birlikte taşınır.
 - **Uygulama simgesi:** Ayarlardaki altı simge de artık Nethify logosu. Beş eski Rustify simgesi kalktı.

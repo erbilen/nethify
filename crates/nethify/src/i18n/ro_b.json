@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Verifică-ți conexiunea și încearcă din nou.",
  "No listening activity": "Nicio activitate de ascultare",
  "What the people you follow play on Spotify shows here.": "Aici apare ce ascultă pe Spotify persoanele pe care le urmărești.",
- "now": "acum"
+ "now": "acum",
+ "Set up playback": "Configurează redarea",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Melodiile sunt redate de Soloist, playerul propriu Spotify. Are nevoie o singură dată de cheia ta personală.",
+ "Get a key": "Obține o cheie",
+ "Paste your key here": "Lipește cheia aici",
+ "The key stays on this computer. Spotify Premium is required.": "Cheia rămâne pe acest computer. Este necesar Spotify Premium.",
+ "Finish": "Finalizează",
+ "Choose Nethify in Spotify": "Alege Nethify în Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Deschide Spotify pe telefonul sau computerul din aceeași rețea, redă ceva și alege „Nethify” din lista de dispozitive.",
+ "Change key": "Schimbă cheia",
+ "This key can’t be used. Copy it again.": "Această cheie nu poate fi folosită. Copiaz-o din nou.",
+ "Downloading Spotify’s player…": "Se descarcă playerul Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Playerul Spotify nu a putut fi descărcat. Verifică conexiunea.",
+ "Everything is ready. Enjoy the music!": "Totul este gata. Audiție plăcută!"
 }

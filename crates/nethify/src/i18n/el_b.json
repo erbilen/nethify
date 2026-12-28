@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.",
  "No listening activity": "Καμία δραστηριότητα ακρόασης",
  "What the people you follow play on Spotify shows here.": "Εδώ εμφανίζεται τι ακούν στο Spotify τα άτομα που ακολουθείς.",
- "now": "τώρα"
+ "now": "τώρα",
+ "Set up playback": "Ρύθμιση αναπαραγωγής",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Τα τραγούδια παίζει το Soloist, το πρόγραμμα αναπαραγωγής του Spotify. Χρειάζεται μία φορά το προσωπικό σου κλειδί.",
+ "Get a key": "Λήψη κλειδιού",
+ "Paste your key here": "Επικόλλησε το κλειδί εδώ",
+ "The key stays on this computer. Spotify Premium is required.": "Το κλειδί μένει σε αυτόν τον υπολογιστή. Απαιτείται Spotify Premium.",
+ "Finish": "Τέλος",
+ "Choose Nethify in Spotify": "Επίλεξε το Nethify στο Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Άνοιξε το Spotify σε κινητό ή υπολογιστή στο ίδιο δίκτυο, παίξε κάτι και επίλεξε «Nethify» στη λίστα συσκευών.",
+ "Change key": "Αλλαγή κλειδιού",
+ "This key can’t be used. Copy it again.": "Αυτό το κλειδί δεν μπορεί να χρησιμοποιηθεί. Αντίγραψέ το ξανά.",
+ "Downloading Spotify’s player…": "Λήψη του προγράμματος του Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Δεν ήταν δυνατή η λήψη του προγράμματος του Spotify. Έλεγξε τη σύνδεσή σου.",
+ "Everything is ready. Enjoy the music!": "Όλα είναι έτοιμα. Καλή ακρόαση!"
 }

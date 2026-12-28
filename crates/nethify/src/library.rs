@@ -1997,6 +1997,15 @@ impl Desk {
                 }
             });
         }
+        if !searching { group(ui, "Soloist"); }
+        if !searching || settings_hit_any(&q, &["Soloist", "Set up playback", "Change key", "key"]) {
+            if searching {
+                settings_mark();
+            }
+            if action(ui, tr("Change key"), Icon::Refresh, false) {
+                self.v.soloist = Some(soloist_key::Form::new(ui.ctx.time, true))
+            }
+        }
         if !searching { group(ui, tr("Proxy")); }
         if !searching || settings_hit_any(&q, &["Proxy type", "proxy", "Apply and reconnect"]) {
             if searching {

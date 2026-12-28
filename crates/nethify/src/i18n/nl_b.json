@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Controleer je verbinding en probeer het opnieuw.",
  "No listening activity": "Geen luisteractiviteit",
  "What the people you follow play on Spotify shows here.": "Hier verschijnt wat de mensen die je volgt op Spotify afspelen.",
- "now": "nu"
+ "now": "nu",
+ "Set up playback": "Afspelen instellen",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Soloist, de speler van Spotify zelf, speelt de nummers af. Die heeft één keer je persoonlijke sleutel nodig.",
+ "Get a key": "Sleutel ophalen",
+ "Paste your key here": "Plak hier je sleutel",
+ "The key stays on this computer. Spotify Premium is required.": "De sleutel blijft op deze computer. Spotify Premium is vereist.",
+ "Finish": "Voltooien",
+ "Choose Nethify in Spotify": "Kies Nethify in Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Open Spotify op je telefoon of computer in hetzelfde netwerk, speel iets af en kies ‘Nethify’ in de apparatenlijst.",
+ "Change key": "Sleutel wijzigen",
+ "This key can’t be used. Copy it again.": "Deze sleutel werkt niet. Kopieer hem opnieuw.",
+ "Downloading Spotify’s player…": "De speler van Spotify wordt gedownload…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Kan de speler van Spotify niet downloaden. Controleer je verbinding.",
+ "Everything is ready. Enjoy the music!": "Alles is klaar. Veel luisterplezier!"
 }

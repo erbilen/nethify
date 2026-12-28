@@ -1139,6 +1139,9 @@ pub struct View {
     pub credits: Option<credits::Modal>,
     pub cover_view: Option<cover_view::CoverView>,
     pub logout: bool,
+    pub soloist: Option<soloist_key::Form>,
+    /// Kapatıldı, kendiliğinden açılmaz.
+    pub soloist_off: bool,
     pub proxy: proxy::Form,
     /// The proxy changed, so the session has to be built again.
     pub reconnect: bool,

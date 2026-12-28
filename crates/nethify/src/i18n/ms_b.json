@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Semak sambungan anda dan cuba lagi.",
  "No listening activity": "Tiada aktiviti mendengar",
  "What the people you follow play on Spotify shows here.": "Apa yang dimainkan di Spotify oleh orang yang anda ikuti akan dipaparkan di sini.",
- "now": "baru sahaja"
+ "now": "baru sahaja",
+ "Set up playback": "Sediakan main balik",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Lagu dimainkan oleh Soloist, pemain Spotify sendiri. Ia memerlukan kunci peribadi anda sekali sahaja.",
+ "Get a key": "Dapatkan kunci",
+ "Paste your key here": "Tampal kunci anda di sini",
+ "The key stays on this computer. Spotify Premium is required.": "Kunci kekal pada komputer ini. Spotify Premium diperlukan.",
+ "Finish": "Selesai",
+ "Choose Nethify in Spotify": "Pilih Nethify dalam Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Buka Spotify pada telefon atau komputer dalam rangkaian yang sama, mainkan sesuatu dan pilih “Nethify” dalam senarai peranti.",
+ "Change key": "Tukar kunci",
+ "This key can’t be used. Copy it again.": "Kunci ini tidak boleh digunakan. Salin sekali lagi.",
+ "Downloading Spotify’s player…": "Memuat turun pemain Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Tidak dapat memuat turun pemain Spotify. Semak sambungan anda.",
+ "Everything is ready. Enjoy the music!": "Semuanya sedia. Selamat mendengar!"
 }

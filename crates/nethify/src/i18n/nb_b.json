@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Sjekk tilkoblingen og prøv igjen.",
  "No listening activity": "Ingen lytteaktivitet",
  "What the people you follow play on Spotify shows here.": "Her vises det folk du følger spiller på Spotify.",
- "now": "nå"
+ "now": "nå",
+ "Set up playback": "Konfigurer avspilling",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Sangene spilles av Soloist, Spotifys egen avspiller. Den trenger den personlige nøkkelen din én gang.",
+ "Get a key": "Hent en nøkkel",
+ "Paste your key here": "Lim inn nøkkelen her",
+ "The key stays on this computer. Spotify Premium is required.": "Nøkkelen blir på denne datamaskinen. Spotify Premium kreves.",
+ "Finish": "Fullfør",
+ "Choose Nethify in Spotify": "Velg Nethify i Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Åpne Spotify på telefonen eller datamaskinen på samme nettverk, spill av noe og velg «Nethify» i enhetslisten.",
+ "Change key": "Bytt nøkkel",
+ "This key can’t be used. Copy it again.": "Nøkkelen kan ikke brukes. Kopier den på nytt.",
+ "Downloading Spotify’s player…": "Laster ned Spotifys avspiller…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Kunne ikke laste ned Spotifys avspiller. Sjekk tilkoblingen.",
+ "Everything is ready. Enjoy the music!": "Alt er klart. Kos deg med musikken!"
 }

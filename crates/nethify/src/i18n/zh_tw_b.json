@@ -985,5 +985,18 @@
  "Check your connection and try again.": "請檢查網路連線，然後再試一次。",
  "No listening activity": "沒有收聽動態",
  "What the people you follow play on Spotify shows here.": "你追蹤的人在 Spotify 上播放的內容會顯示在這裡。",
- "now": "剛剛"
+ "now": "剛剛",
+ "Set up playback": "設定播放",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "歌曲由 Spotify 自家的播放器 Soloist 播放，只需輸入一次你的個人金鑰。",
+ "Get a key": "取得金鑰",
+ "Paste your key here": "在此貼上金鑰",
+ "The key stays on this computer. Spotify Premium is required.": "金鑰只會保存在這台電腦上。需要 Spotify Premium。",
+ "Finish": "完成",
+ "Choose Nethify in Spotify": "在 Spotify 中選擇 Nethify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "在同一網路的手機或電腦上開啟 Spotify，播放任何內容，然後在裝置清單中選擇「Nethify」。",
+ "Change key": "更換金鑰",
+ "This key can’t be used. Copy it again.": "無法使用此金鑰，請重新複製。",
+ "Downloading Spotify’s player…": "正在下載 Spotify 的播放器…",
+ "Couldn’t download Spotify’s player. Check your connection.": "無法下載 Spotify 的播放器，請檢查網路連線。",
+ "Everything is ready. Enjoy the music!": "一切就緒，盡情享受音樂！"
 }

@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Bağlantını kontrol edip tekrar dene.",
  "No listening activity": "Dinleme etkinliği yok",
  "What the people you follow play on Spotify shows here.": "Takip ettiğin kişilerin Spotify'da çaldıkları burada görünür.",
- "now": "şimdi"
+ "now": "şimdi",
+ "Set up playback": "Çalmayı hazırla",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Şarkıları Spotify'ın kendi çaları Soloist çalar. Sana özel anahtarı bir kez girmen gerekir.",
+ "Get a key": "Anahtar al",
+ "Paste your key here": "Anahtarını buraya yapıştır",
+ "The key stays on this computer. Spotify Premium is required.": "Anahtar bu bilgisayarda kalır. Spotify Premium gerekir.",
+ "Finish": "Bitir",
+ "Choose Nethify in Spotify": "Spotify'da Nethify'ı seç",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Aynı ağdaki telefonunda ya da bilgisayarında Spotify'ı aç, bir şey çal ve cihaz listesinden “Nethify”ı seç.",
+ "Change key": "Anahtarı değiştir",
+ "This key can’t be used. Copy it again.": "Bu anahtar kullanılamıyor. Yeniden kopyala.",
+ "Downloading Spotify’s player…": "Spotify'ın çaları indiriliyor…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Spotify'ın çaları indirilemedi. Bağlantını kontrol et.",
+ "Everything is ready. Enjoy the music!": "Her şey hazır. İyi dinlemeler!"
 }

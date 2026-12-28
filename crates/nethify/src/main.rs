@@ -67,6 +67,7 @@ mod themes;
 mod toolbar;
 mod soloist;
 mod soloist_files;
+mod soloist_key;
 mod transpose;
 mod tray;
 mod ui_kit;

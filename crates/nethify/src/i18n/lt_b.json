@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Patikrinkite ryšį ir bandykite dar kartą.",
  "No listening activity": "Klausymosi veiklos nėra",
  "What the people you follow play on Spotify shows here.": "Čia rodoma, ką Spotify klausosi žmonės, kuriuos sekate.",
- "now": "dabar"
+ "now": "dabar",
+ "Set up playback": "Nustatyti atkūrimą",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Dainas groja „Soloist“, paties „Spotify“ grotuvas. Jam vieną kartą reikia tavo asmeninio rakto.",
+ "Get a key": "Gauti raktą",
+ "Paste your key here": "Įklijuok raktą čia",
+ "The key stays on this computer. Spotify Premium is required.": "Raktas lieka šiame kompiuteryje. Reikia „Spotify Premium“.",
+ "Finish": "Baigti",
+ "Choose Nethify in Spotify": "Pasirink „Nethify“ programoje „Spotify“",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Atidaryk „Spotify“ telefone arba kompiuteryje tame pačiame tinkle, ką nors paleisk ir įrenginių sąraše pasirink „Nethify“.",
+ "Change key": "Keisti raktą",
+ "This key can’t be used. Copy it again.": "Šio rakto naudoti negalima. Nukopijuok jį dar kartą.",
+ "Downloading Spotify’s player…": "Atsisiunčiamas „Spotify“ grotuvas…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Nepavyko atsisiųsti „Spotify“ grotuvo. Patikrink ryšį.",
+ "Everything is ready. Enjoy the music!": "Viskas paruošta. Gero klausymo!"
 }

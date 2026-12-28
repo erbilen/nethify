@@ -985,5 +985,18 @@
  "Check your connection and try again.": "अपना कनेक्शन चेक करें और फिर से कोशिश करें.",
  "No listening activity": "कोई सुनने की ऐक्टिविटी नहीं",
  "What the people you follow play on Spotify shows here.": "जिन लोगों को आप फ़ॉलो करते हैं, वे Spotify पर क्या चलाते हैं, वह यहाँ दिखेगा.",
- "now": "अभी"
+ "now": "अभी",
+ "Set up playback": "प्लेबैक सेट करें",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "गाने Spotify का अपना प्लेयर Soloist चलाता है। इसे आपकी निजी कुंजी एक बार चाहिए।",
+ "Get a key": "कुंजी पाएँ",
+ "Paste your key here": "अपनी कुंजी यहाँ चिपकाएँ",
+ "The key stays on this computer. Spotify Premium is required.": "कुंजी इसी कंप्यूटर पर रहती है। Spotify Premium ज़रूरी है।",
+ "Finish": "पूरा करें",
+ "Choose Nethify in Spotify": "Spotify में Nethify चुनें",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "उसी नेटवर्क के फ़ोन या कंप्यूटर पर Spotify खोलें, कुछ चलाएँ और डिवाइस सूची में “Nethify” चुनें।",
+ "Change key": "कुंजी बदलें",
+ "This key can’t be used. Copy it again.": "यह कुंजी इस्तेमाल नहीं हो सकती। इसे फिर से कॉपी करें।",
+ "Downloading Spotify’s player…": "Spotify का प्लेयर डाउनलोड हो रहा है…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Spotify का प्लेयर डाउनलोड नहीं हो सका। अपना कनेक्शन जाँचें।",
+ "Everything is ready. Enjoy the music!": "सब तैयार है। संगीत का आनंद लें!"
 }

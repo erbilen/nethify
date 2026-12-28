@@ -793,3 +793,47 @@ async fn live_search_scroll() {
     assert!(cards(&app).starts_with(&all));
     assert!((offset(&app) - y).abs() < 1., "{} {y}", offset(&app));
 }
+
+struct KeyScreen(soloist_key::Form, crate::soloist::Step, bool, Vec<soloist_key::Act>);
+impl App for KeyScreen {
+    fn update(&mut self, ctx: &mut Context, _: &FrameInfo) {
+        if let Some(act) = soloist_key::window(ctx, &mut self.0, self.1, self.2) {
+            self.3.push(act)
+        }
+    }
+}
+
+#[test]
+#[ignore = "renders the key screen on a GPU"]
+fn key_screens() {
+    use crate::soloist::Step;
+    use soloist_key::{Act, Form};
+    for language in [Language::Turkish, Language::English, Language::German, Language::Greek, Language::Arabic] {
+        i18n::set(language);
+        for (name, step, wrong) in [("key", Step::Key, false), ("wrong", Step::Key, true), ("loading", Step::Loading, false), ("failed", Step::Failed, false), ("pair", Step::Pair, false)] {
+            let mut host = Headless::new(760, 540, 1.).unwrap();
+            load_fonts(&mut host.ctx);
+            fonts(&mut host.ctx, Skin::Glass);
+            host.ctx.theme.dark = true;
+            let mut app = KeyScreen(Form::new(0., false), step, wrong, Vec::new());
+            host.step(&mut app, 0.02, &[E::Focus(true)]);
+            host.settle(&mut app, 0.6);
+            if let Some(dir) = std::env::var_os("NETHIFY_SETUP_SHOTS") {
+                image::RgbaImage::from_raw(760, 540, host.pixels()).unwrap().save(PathBuf::from(dir).join(format!("anahtar-{language:?}-{name}.png"))).unwrap();
+            }
+            if step == Step::Key {
+                // Yazılan anahtar Enter ile gider, boş alan gitmez.
+                host.step(&mut app, 0.04, &[E::Key(Key::Enter)]);
+                assert!(app.3.is_empty());
+                host.step(&mut app, 0.04, &[E::Text(" deneme-anahtar ".into())]);
+                host.settle(&mut app, 0.3);
+                if let Some(dir) = std::env::var_os("NETHIFY_SETUP_SHOTS") {
+                    image::RgbaImage::from_raw(760, 540, host.pixels()).unwrap().save(PathBuf::from(dir).join(format!("anahtar-{language:?}-{name}-dolu.png"))).unwrap();
+                }
+                host.step(&mut app, 0.04, &[E::Key(Key::Enter)]);
+                assert!(matches!(app.3.as_slice(), [Act::Save(key)] if key == "deneme-anahtar"));
+            }
+        }
+    }
+    i18n::set(Language::English);
+}

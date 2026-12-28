@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Проверете връзката си и опитайте отново.",
  "No listening activity": "Няма активност на слушане",
  "What the people you follow play on Spotify shows here.": "Тук се показва какво слушат в Spotify хората, които следвате.",
- "now": "сега"
+ "now": "сега",
+ "Set up playback": "Настройка на възпроизвеждането",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Песните се пускат от Soloist, собствения плейър на Spotify. Той се нуждае веднъж от личния ти ключ.",
+ "Get a key": "Вземи ключ",
+ "Paste your key here": "Постави ключа си тук",
+ "The key stays on this computer. Spotify Premium is required.": "Ключът остава на този компютър. Изисква се Spotify Premium.",
+ "Finish": "Готово",
+ "Choose Nethify in Spotify": "Избери Nethify в Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Отвори Spotify на телефон или компютър в същата мрежа, пусни нещо и избери „Nethify“ в списъка с устройства.",
+ "Change key": "Смяна на ключа",
+ "This key can’t be used. Copy it again.": "Този ключ не може да се използва. Копирай го отново.",
+ "Downloading Spotify’s player…": "Плейърът на Spotify се изтегля…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Плейърът на Spotify не можа да се изтегли. Провери връзката си.",
+ "Everything is ready. Enjoy the music!": "Всичко е готово. Приятно слушане!"
 }

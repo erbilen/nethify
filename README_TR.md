@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/erbilen/nethify/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.0.2-F01A2D?style=flat-square" alt="Sürüm 1.0.2"></a>
+  <a href="https://github.com/erbilen/nethify/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.0-F01A2D?style=flat-square" alt="Sürüm 1.1.0"></a>
   <img src="https://img.shields.io/badge/platform-Windows-5A67D8?style=flat-square" alt="Platform: Windows">
   <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust 2021">
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-2EA44F?style=flat-square" alt="MIT lisansı"></a>
@@ -96,18 +96,16 @@ Nethify'ın Spotify AB ile ilgisi yoktur. Spotify Premium ve kendi Soloist anaht
 
 ## Soloist anahtarı
 
-1. Nethify'ı aç ve Spotify hesabınla giriş yap. Soloist gerekiyorsa Spotify'ın adresinden kendiliğinden iner.
-2. [Spotify for Developers](https://developer.spotify.com/dashboard) panelindeki Soloist API Key sayfasından bir anahtar oluştur
-   ([Spotify'ın anlatımı](https://developer.spotify.com/documentation/soloist/concepts/authentication)).
-3. Nethify'ı kapat, PowerShell'de şu komutu çalıştır ve sorulunca anahtarı yapıştır:
+Spotify her dinleyiciden kendi anahtarını ister. Nethify ilk açılışta bunu bir kez, adım adım yaptırır:
 
-   ```powershell
-   & "$env:LOCALAPPDATA\nethify\soloist\program\soloist.exe" setup-api-key --data-dir "$env:LOCALAPPDATA\nethify\soloist\veri"
-   ```
+1. Spotify hesabınla giriş yap. Bu sırada Soloist, Spotify'ın adresinden iner.
+2. **Anahtar al**'a bas, [Spotify'ın sayfasında](https://developer.spotify.com/dashboard/soloist) bir anahtar oluşturup kopyala.
+3. Anahtarı Nethify'a yapıştırıp **Bitir**'e bas.
+4. Aynı ağdaki telefonunda ya da bilgisayarında Spotify'ı aç, bir şey çal ve cihaz listesinden **Nethify**'ı seç.
+   Windows, Soloist'in ağı kullanmasına izin verilsin mi diye sorarsa izin ver, yoksa Spotify onu göremez.
 
-4. Nethify'ı yeniden aç.
-
-Anahtar sana özeldir, kimseyle paylaşma.
+Sonrasında Spotify uygulaması gerekmez, güncellemeler de anahtarı korur. Ayarlar'dan değiştirebilirsin.
+Anahtar sana özeldir ve bilgisayarında kalır, kimseyle paylaşma.
 
 ## Bilinen sınırlar
 

@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Pārbaudi savienojumu un mēģini vēlreiz.",
  "No listening activity": "Nav klausīšanās aktivitātes",
  "What the people you follow play on Spotify shows here.": "Šeit būs redzams, ko Spotify klausās cilvēki, kuriem tu seko.",
- "now": "tagad"
+ "now": "tagad",
+ "Set up playback": "Iestatīt atskaņošanu",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Dziesmas atskaņo Soloist, paša Spotify atskaņotājs. Tam vienreiz vajadzīga tava personīgā atslēga.",
+ "Get a key": "Iegūt atslēgu",
+ "Paste your key here": "Ielīmē atslēgu šeit",
+ "The key stays on this computer. Spotify Premium is required.": "Atslēga paliek šajā datorā. Nepieciešams Spotify Premium.",
+ "Finish": "Pabeigt",
+ "Choose Nethify in Spotify": "Izvēlies Nethify lietotnē Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Atver Spotify tālrunī vai datorā tajā pašā tīklā, atskaņo kaut ko un ierīču sarakstā izvēlies “Nethify”.",
+ "Change key": "Mainīt atslēgu",
+ "This key can’t be used. Copy it again.": "Šo atslēgu nevar izmantot. Nokopē to vēlreiz.",
+ "Downloading Spotify’s player…": "Lejupielādē Spotify atskaņotāju…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Neizdevās lejupielādēt Spotify atskaņotāju. Pārbaudi savienojumu.",
+ "Everything is ready. Enjoy the music!": "Viss ir gatavs. Lai patīkama klausīšanās!"
 }

@@ -985,5 +985,18 @@
  "Check your connection and try again.": "تحقق من اتصالك وحاول مرة أخرى.",
  "No listening activity": "لا يوجد نشاط استماع",
  "What the people you follow play on Spotify shows here.": "ما يشغّله على Spotify الأشخاص الذين تتابعهم يظهر هنا.",
- "now": "الآن"
+ "now": "الآن",
+ "Set up playback": "إعداد التشغيل",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "يشغّل الأغاني Soloist، مشغّل Spotify نفسه. يحتاج إلى مفتاحك الشخصي مرة واحدة.",
+ "Get a key": "الحصول على مفتاح",
+ "Paste your key here": "الصق مفتاحك هنا",
+ "The key stays on this computer. Spotify Premium is required.": "يبقى المفتاح على هذا الكمبيوتر. يلزم Spotify Premium.",
+ "Finish": "إنهاء",
+ "Choose Nethify in Spotify": "اختر Nethify في Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "افتح Spotify على هاتف أو كمبيوتر على الشبكة نفسها، وشغّل شيئًا ثم اختر “Nethify” من قائمة الأجهزة.",
+ "Change key": "تغيير المفتاح",
+ "This key can’t be used. Copy it again.": "لا يمكن استخدام هذا المفتاح. انسخه مرة أخرى.",
+ "Downloading Spotify’s player…": "جارٍ تنزيل مشغّل Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "تعذّر تنزيل مشغّل Spotify. تحقق من اتصالك.",
+ "Everything is ready. Enjoy the music!": "كل شيء جاهز. استمتع بالموسيقى!"
 }

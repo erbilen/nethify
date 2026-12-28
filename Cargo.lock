@@ -2040,7 +2040,7 @@ dependencies = [
 
 [[package]]
 name = "nethify"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "block2 0.6.2",
@@ -2074,7 +2074,7 @@ dependencies = [
 
 [[package]]
 name = "nethify-audio"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "claxon",
  "cpal",
@@ -2088,7 +2088,7 @@ dependencies = [
 
 [[package]]
 name = "nethify-core"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -2108,7 +2108,7 @@ dependencies = [
 
 [[package]]
 name = "nethify-player"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "nethify-audio",
  "nethify-core",
@@ -2119,7 +2119,7 @@ dependencies = [
 
 [[package]]
 name = "nethify-proto"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "serde",
  "serde_json",

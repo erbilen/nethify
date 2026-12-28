@@ -74,6 +74,8 @@ impl Desk {
             let now = ctx.time;
             self.updater.dismiss(now);
             ctx.set_focus(None)
+        } else if self.v.soloist.is_some() {
+            self.close_soloist(ctx)
         } else if self.v.cover_view.is_some() {
             self.close_cover(ctx.time);
             ctx.set_focus(None)
@@ -153,6 +155,7 @@ impl Desk {
             return;
         }
         if self.updater.visible()
+            || self.v.soloist.is_some()
             || self.dj.editing
             || self.v.artist_modal.is_some()
             || self.v.credits.is_some()
@@ -601,6 +604,7 @@ impl Desk {
         self.credits_modal(ctx);
         self.artist_modal(ctx);
         self.mix_dialog(ctx);
+        self.soloist_window(ctx, show_news);
         if show_news {
             if self.news.as_mut().is_some_and(|news| news.show(ctx)) {
                 self.news = None;

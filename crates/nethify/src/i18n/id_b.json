@@ -990,5 +990,18 @@
  "Check your connection and try again.": "Periksa koneksimu lalu coba lagi.",
  "No listening activity": "Belum ada aktivitas mendengarkan",
  "What the people you follow play on Spotify shows here.": "Apa yang diputar orang yang kamu ikuti di Spotify akan muncul di sini.",
- "now": "baru saja"
+ "now": "baru saja",
+ "Set up playback": "Siapkan pemutaran",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Lagu diputar oleh Soloist, pemutar milik Spotify. Kunci pribadimu diperlukan satu kali.",
+ "Get a key": "Dapatkan kunci",
+ "Paste your key here": "Tempel kuncimu di sini",
+ "The key stays on this computer. Spotify Premium is required.": "Kunci tetap di komputer ini. Spotify Premium diperlukan.",
+ "Finish": "Selesai",
+ "Choose Nethify in Spotify": "Pilih Nethify di Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Buka Spotify di ponsel atau komputer pada jaringan yang sama, putar sesuatu, lalu pilih “Nethify” di daftar perangkat.",
+ "Change key": "Ganti kunci",
+ "This key can’t be used. Copy it again.": "Kunci ini tidak dapat digunakan. Salin lagi.",
+ "Downloading Spotify’s player…": "Mengunduh pemutar Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Tidak dapat mengunduh pemutar Spotify. Periksa koneksimu.",
+ "Everything is ready. Enjoy the music!": "Semua siap. Selamat menikmati musik!"
 }

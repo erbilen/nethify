@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Proverite vezu i probajte ponovo.",
  "No listening activity": "Nema aktivnosti slušanja",
  "What the people you follow play on Spotify shows here.": "Ovde se prikazuje šta na Spotifyju slušaju osobe koje pratite.",
- "now": "sada"
+ "now": "sada",
+ "Set up playback": "Podesi reprodukciju",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Pesme pušta Soloist, Spotify-jev sopstveni plejer. Jednom mu treba tvoj lični ključ.",
+ "Get a key": "Nabavi ključ",
+ "Paste your key here": "Ovde nalepi ključ",
+ "The key stays on this computer. Spotify Premium is required.": "Ključ ostaje na ovom računaru. Potreban je Spotify Premium.",
+ "Finish": "Završi",
+ "Choose Nethify in Spotify": "Izaberi Nethify u Spotify-ju",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Otvori Spotify na telefonu ili računaru u istoj mreži, pusti nešto i na listi uređaja izaberi „Nethify“.",
+ "Change key": "Promeni ključ",
+ "This key can’t be used. Copy it again.": "Ovaj ključ ne može da se koristi. Kopiraj ga ponovo.",
+ "Downloading Spotify’s player…": "Preuzimanje Spotify-jevog plejera…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Spotify-jev plejer nije preuzet. Proveri vezu.",
+ "Everything is ready. Enjoy the music!": "Sve je spremno. Uživaj u muzici!"
 }

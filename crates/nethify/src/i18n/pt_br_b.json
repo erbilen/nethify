@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Confira sua conexão e tente novamente.",
  "No listening activity": "Nenhuma atividade de reprodução",
  "What the people you follow play on Spotify shows here.": "O que as pessoas que você segue estão ouvindo no Spotify aparece aqui.",
- "now": "agora"
+ "now": "agora",
+ "Set up playback": "Configurar a reprodução",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "As músicas são tocadas pelo Soloist, o player do Spotify. Ele precisa da sua chave pessoal uma única vez.",
+ "Get a key": "Obter uma chave",
+ "Paste your key here": "Cole sua chave aqui",
+ "The key stays on this computer. Spotify Premium is required.": "A chave fica neste computador. É necessário o Spotify Premium.",
+ "Finish": "Concluir",
+ "Choose Nethify in Spotify": "Escolha Nethify no Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Abra o Spotify no celular ou computador na mesma rede, toque algo e escolha “Nethify” na lista de dispositivos.",
+ "Change key": "Trocar chave",
+ "This key can’t be used. Copy it again.": "Esta chave não pode ser usada. Copie-a novamente.",
+ "Downloading Spotify’s player…": "Baixando o player do Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Não foi possível baixar o player do Spotify. Verifique sua conexão.",
+ "Everything is ready. Enjoy the music!": "Tudo pronto. Aproveite a música!"
 }

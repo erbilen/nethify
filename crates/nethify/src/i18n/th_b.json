@@ -985,5 +985,18 @@
  "Check your connection and try again.": "โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
  "No listening activity": "ไม่มีกิจกรรมการฟัง",
  "What the people you follow play on Spotify shows here.": "สิ่งที่คนที่คุณติดตามเล่นบน Spotify จะแสดงที่นี่",
- "now": "ตอนนี้"
+ "now": "ตอนนี้",
+ "Set up playback": "ตั้งค่าการเล่น",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "เพลงเล่นโดย Soloist ซึ่งเป็นเครื่องเล่นของ Spotify เอง ต้องใช้คีย์ส่วนตัวของคุณหนึ่งครั้ง",
+ "Get a key": "รับคีย์",
+ "Paste your key here": "วางคีย์ของคุณที่นี่",
+ "The key stays on this computer. Spotify Premium is required.": "คีย์จะอยู่ในคอมพิวเตอร์เครื่องนี้เท่านั้น ต้องใช้ Spotify Premium",
+ "Finish": "เสร็จสิ้น",
+ "Choose Nethify in Spotify": "เลือก Nethify ใน Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "เปิด Spotify บนโทรศัพท์หรือคอมพิวเตอร์ในเครือข่ายเดียวกัน เล่นเพลง แล้วเลือก “Nethify” ในรายการอุปกรณ์",
+ "Change key": "เปลี่ยนคีย์",
+ "This key can’t be used. Copy it again.": "ใช้คีย์นี้ไม่ได้ โปรดคัดลอกอีกครั้ง",
+ "Downloading Spotify’s player…": "กำลังดาวน์โหลดเครื่องเล่นของ Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "ดาวน์โหลดเครื่องเล่นของ Spotify ไม่ได้ โปรดตรวจสอบการเชื่อมต่อ",
+ "Everything is ready. Enjoy the music!": "ทุกอย่างพร้อมแล้ว ขอให้สนุกกับเพลง!"
 }

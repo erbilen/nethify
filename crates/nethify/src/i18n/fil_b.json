@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Tingnan ang koneksyon mo at subukan ulit.",
  "No listening activity": "Walang aktibidad sa pakikinig",
  "What the people you follow play on Spotify shows here.": "Dito lalabas kung ano ang pinapatugtog sa Spotify ng mga taong fina-follow mo.",
- "now": "ngayon"
+ "now": "ngayon",
+ "Set up playback": "I-set up ang pag-play",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Ang Soloist, ang sariling player ng Spotify, ang nagpe-play ng mga kanta. Kailangan nito ang personal mong key nang isang beses.",
+ "Get a key": "Kumuha ng key",
+ "Paste your key here": "I-paste ang key mo rito",
+ "The key stays on this computer. Spotify Premium is required.": "Mananatili ang key sa computer na ito. Kailangan ang Spotify Premium.",
+ "Finish": "Tapusin",
+ "Choose Nethify in Spotify": "Piliin ang Nethify sa Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Buksan ang Spotify sa telepono o computer sa parehong network, mag-play ng kahit ano at piliin ang “Nethify” sa listahan ng device.",
+ "Change key": "Palitan ang key",
+ "This key can’t be used. Copy it again.": "Hindi magagamit ang key na ito. Kopyahin ulit.",
+ "Downloading Spotify’s player…": "Dina-download ang player ng Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Hindi ma-download ang player ng Spotify. Tingnan ang koneksyon mo.",
+ "Everything is ready. Enjoy the music!": "Handa na ang lahat. Masayang pakikinig!"
 }

@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Skontroluj pripojenie a skús to znova.",
  "No listening activity": "Žiadna aktivita počúvania",
  "What the people you follow play on Spotify shows here.": "Tu sa zobrazí, čo na Spotify počúvajú ľudia, ktorých sleduješ.",
- "now": "teraz"
+ "now": "teraz",
+ "Set up playback": "Nastaviť prehrávanie",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Skladby prehráva Soloist, vlastný prehrávač Spotify. Raz potrebuje tvoj osobný kľúč.",
+ "Get a key": "Získať kľúč",
+ "Paste your key here": "Sem vlož svoj kľúč",
+ "The key stays on this computer. Spotify Premium is required.": "Kľúč zostáva v tomto počítači. Vyžaduje sa Spotify Premium.",
+ "Finish": "Dokončiť",
+ "Choose Nethify in Spotify": "Vyber Nethify v Spotify",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Otvor Spotify v telefóne alebo počítači v rovnakej sieti, niečo prehraj a v zozname zariadení vyber „Nethify“.",
+ "Change key": "Zmeniť kľúč",
+ "This key can’t be used. Copy it again.": "Tento kľúč sa nedá použiť. Skopíruj ho znova.",
+ "Downloading Spotify’s player…": "Sťahuje sa prehrávač Spotify…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Prehrávač Spotify sa nepodarilo stiahnuť. Skontroluj pripojenie.",
+ "Everything is ready. Enjoy the music!": "Všetko je pripravené. Príjemné počúvanie!"
 }

@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Tarkista verkkoyhteytesi ja yritä uudelleen.",
  "No listening activity": "Ei kuuntelutietoja",
  "What the people you follow play on Spotify shows here.": "Tässä näkyy, mitä seuraamasi ihmiset kuuntelevat Spotifyssa.",
- "now": "nyt"
+ "now": "nyt",
+ "Set up playback": "Ota toisto käyttöön",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "Kappaleet toistaa Soloist, Spotifyn oma soitin. Se tarvitsee henkilökohtaisen avaimesi kerran.",
+ "Get a key": "Hae avain",
+ "Paste your key here": "Liitä avain tähän",
+ "The key stays on this computer. Spotify Premium is required.": "Avain pysyy tällä tietokoneella. Spotify Premium vaaditaan.",
+ "Finish": "Valmis",
+ "Choose Nethify in Spotify": "Valitse Nethify Spotifyssa",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Avaa Spotify saman verkon puhelimella tai tietokoneella, toista jotain ja valitse laiteluettelosta ”Nethify”.",
+ "Change key": "Vaihda avain",
+ "This key can’t be used. Copy it again.": "Tätä avainta ei voi käyttää. Kopioi se uudelleen.",
+ "Downloading Spotify’s player…": "Ladataan Spotifyn soitinta…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Spotifyn soitinta ei voitu ladata. Tarkista yhteytesi.",
+ "Everything is ready. Enjoy the music!": "Kaikki on valmista. Nauti musiikista!"
 }

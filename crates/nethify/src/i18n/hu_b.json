@@ -985,5 +985,18 @@
  "Check your connection and try again.": "Ellenőrizd a kapcsolatot, és próbáld újra.",
  "No listening activity": "Nincs zenehallgatási tevékenység",
  "What the people you follow play on Spotify shows here.": "Itt jelenik meg, mit hallgatnak a Spotifyon azok, akiket követsz.",
- "now": "most"
+ "now": "most",
+ "Set up playback": "Lejátszás beállítása",
+ "Spotify’s own player, Soloist, plays the songs. It needs your personal key once.": "A dalokat a Soloist, a Spotify saját lejátszója játssza le. Egyszer van szüksége a személyes kulcsodra.",
+ "Get a key": "Kulcs beszerzése",
+ "Paste your key here": "Illeszd be ide a kulcsot",
+ "The key stays on this computer. Spotify Premium is required.": "A kulcs ezen a számítógépen marad. Spotify Premium szükséges.",
+ "Finish": "Befejezés",
+ "Choose Nethify in Spotify": "Válaszd a Nethify eszközt a Spotifyban",
+ "Open Spotify on your phone or computer on the same network, play something and choose “Nethify” in its device list.": "Nyisd meg a Spotifyt egy azonos hálózaton lévő telefonon vagy számítógépen, játssz le valamit, és válaszd a „Nethify” eszközt a listából.",
+ "Change key": "Kulcs módosítása",
+ "This key can’t be used. Copy it again.": "Ez a kulcs nem használható. Másold ki újra.",
+ "Downloading Spotify’s player…": "A Spotify lejátszójának letöltése…",
+ "Couldn’t download Spotify’s player. Check your connection.": "Nem sikerült letölteni a Spotify lejátszóját. Ellenőrizd a kapcsolatot.",
+ "Everything is ready. Enjoy the music!": "Minden kész. Jó zenehallgatást!"
 }

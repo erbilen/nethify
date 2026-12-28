@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/erbilen/nethify/releases/latest"><img src="https://img.shields.io/badge/release-1.0.2-F01A2D?style=flat-square" alt="Release 1.0.2"></a>
+  <a href="https://github.com/erbilen/nethify/releases/latest"><img src="https://img.shields.io/badge/release-1.1.0-F01A2D?style=flat-square" alt="Release 1.1.0"></a>
   <img src="https://img.shields.io/badge/platform-Windows-5A67D8?style=flat-square" alt="Platform: Windows">
   <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust 2021">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EA44F?style=flat-square" alt="MIT license"></a>
@@ -94,18 +94,16 @@ It does not download songs or get around ads or Premium limits.
 
 ## Soloist key
 
-1. Open Nethify and sign in with your Spotify account. If Soloist is missing, it is downloaded from Spotify.
-2. Create a key on the Soloist API Key page of [Spotify for Developers](https://developer.spotify.com/dashboard)
-   ([Spotify's guide](https://developer.spotify.com/documentation/soloist/concepts/authentication)).
-3. Close Nethify, run this command in PowerShell and paste the key when asked:
+Spotify asks every listener for a key of their own. Nethify guides you through it once, on the first start:
 
-   ```powershell
-   & "$env:LOCALAPPDATA\nethify\soloist\program\soloist.exe" setup-api-key --data-dir "$env:LOCALAPPDATA\nethify\soloist\veri"
-   ```
+1. Sign in with your Spotify account. Meanwhile Soloist is downloaded from Spotify.
+2. Press **Get a key**, create one on the [page of Spotify](https://developer.spotify.com/dashboard/soloist) and copy it.
+3. Paste it into Nethify and press **Finish**.
+4. Open Spotify on a phone or computer in the same network, play something and choose **Nethify** in its device list.
+   If Windows asks whether Soloist may use the network, allow it. Otherwise Spotify cannot see it.
 
-4. Open Nethify again.
-
-The key is yours alone. Do not share it.
+After that you no longer need the Spotify app, and updates keep the key. It can be changed in Settings.
+The key is yours alone and stays on your computer. Do not share it.
 
 ## Limitations
 
