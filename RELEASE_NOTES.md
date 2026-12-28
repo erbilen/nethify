@@ -1,0 +1,8 @@
+# Nethify 1.0.1
+
+## What’s new
+
+- **Uygulama simgesi:** Ayarlardaki altı simge de artık Nethify logosu. Beş eski Rustify simgesi kalktı.
+- **Arkadaşların ne dinliyor:** Takip ettiğin kişilerin Spotify'da çaldıkları yan panelde görünür. Düğmesi adının ya da profil resminin yanında.
+- **Görev çubuğu:** Pencerenin adı çalan şarkıyı yazar, küçük önizlemeden şarkıyı beğenebilirsin.
+- **Temalar:** Her tema kendi renklerini hatırlar, renk temaları pencerenin arkasına resim koyabilir.
