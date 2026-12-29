@@ -27,7 +27,7 @@ jobs:
           $lock = Get-Content Cargo.lock -Raw
           $lock -replace '(name = "nethify"\r?\nversion = ")1\.0\.\d+"', ('${1}' + $version + '"') | Set-Content Cargo.lock
           if ((cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages.Where({ $_.name -eq 'nethify' }).version -ne $version) { throw "Version mismatch" }
-      - run: cargo test --locked -p nethify
+      - run: cargo test --locked --workspace
       - run: cargo build --locked --release -p nethify
       - shell: pwsh
         run: |
