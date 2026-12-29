@@ -5,14 +5,20 @@ use crate::client::ApiClient;
 use crate::error::SpotifyError;
 use crate::lyrics::Lyrics;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::future::Future;
+use std::time::{Duration, Instant};
 
 const ENDPOINT: &str = "https://translate.googleapis.com/translate_a/single";
 const AGENT: &str = concat!("Nethify/", env!("CARGO_PKG_VERSION"));
 /// The words go into the address, which must not get too long.
 const MOST_BYTES: usize = 1200;
 /// No song needs more requests than this.
-const MOST_REQUESTS: usize = 12;
+const MOST_REQUESTS: usize = 40;
+/// What came until then is shown, before the whole song counts as late.
+const LONGEST: Duration = Duration::from_secs(25);
+/// Google makes one sentence of short lines that follow each other. An empty line keeps them apart.
+const BETWEEN: &str = "\n\n";
 
 /// The code of a language for the translator, from a tag such as `tr-TR`.
 fn code(tag: &str) -> &str {
@@ -61,21 +67,23 @@ fn batches<'a>(lines: &[&'a str]) -> Vec<Vec<&'a str>> {
     let mut out: Vec<Vec<&str>> = Vec::new();
     let mut size = 0;
     for line in lines {
-        if out.is_empty() || size + line.len() + 1 > MOST_BYTES {
+        if out.is_empty() || size + line.len() + BETWEEN.len() > MOST_BYTES {
             out.push(Vec::new());
             size = 0
         }
-        size += line.len() + 1;
+        size += line.len() + BETWEEN.len();
         out.last_mut().unwrap().push(line)
     }
-    out.truncate(MOST_REQUESTS);
     out
 }
 
 /// The translated lines and the language they were in. `None` if they do not match the `count` that was sent.
 fn parse_answer(v: &Value, count: usize) -> Option<(Vec<String>, String)> {
     let text: String = v.get(0)?.as_array()?.iter().filter_map(|part| part.get(0)?.as_str()).collect();
-    let lines: Vec<String> = text.trim_end_matches('\n').split('\n').map(|s| s.trim().to_owned()).collect();
+    let lines: Vec<String> = match count {
+        1 => vec![text.split_whitespace().collect::<Vec<_>>().join(" ")],
+        _ => text.lines().map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect(),
+    };
     (lines.len() == count).then(|| (lines, v.get(2).and_then(Value::as_str).unwrap_or_default().to_owned()))
 }
 
@@ -91,53 +99,57 @@ pub async fn translate(api: &ApiClient, l: &Lyrics, tag: &str) -> Result<Vec<Str
     if let Some(found) = supplied(l, tag, &lines) {
         return Ok(own(&found));
     }
-    let mut answers = Vec::new();
-    for batch in batches(&lines) {
-        let answer = ask(api, &batch, tag).await;
-        // One that does not answer would not answer the next time either.
-        let silent = matches!(&answer, Err(e) if !matches!(e, SpotifyError::Status { status: 200, .. }));
-        answers.push(answer);
-        if silent {
-            break;
-        }
-    }
-    Ok(own(&together(answers)?))
+    let found = gather(batches(&lines), |batch| async move { ask(api, &batch, tag).await }).await?;
+    Ok(own(&found))
 }
 
 type Translated = HashMap<String, String>;
 
-/// Part of a song is better than nothing. It has failed only if no part of it came.
-fn together(answers: Vec<Result<Translated, SpotifyError>>) -> Result<Translated, SpotifyError> {
-    let (mut found, mut came, mut failed) = (Translated::new(), answers.is_empty(), None);
-    for answer in answers {
-        match answer {
-            Ok(lines) => {
+/// Asks for each part. One whose lines were joined is asked for again in two halves, down to single lines.
+/// Part of a song is better than nothing, so it has failed only if no part of it came.
+async fn gather<'a, F>(parts: Vec<Vec<&'a str>>, ask: impl Fn(Vec<&'a str>) -> F) -> Result<Translated, SpotifyError>
+where
+    F: Future<Output = Result<Option<Translated>, SpotifyError>>,
+{
+    let start = Instant::now();
+    let mut parts = VecDeque::from(parts);
+    let (mut found, mut came) = (Translated::new(), false);
+    for _ in 0..MOST_REQUESTS {
+        let Some(part) = parts.pop_front().filter(|_| start.elapsed() < LONGEST) else { break };
+        match ask(part.clone()).await {
+            Ok(Some(lines)) => {
                 came = true;
                 found.extend(lines)
             }
-            Err(e) => failed = Some(e),
+            Ok(None) if part.len() > 1 => {
+                let (a, b) = part.split_at(part.len() / 2);
+                parts.push_front(b.to_vec());
+                parts.push_front(a.to_vec())
+            }
+            Ok(None) => {}
+            // One that refuses would refuse the next time too.
+            Err(_) if came => break,
+            Err(e) => return Err(e),
         }
     }
-    match failed {
-        Some(e) if !came => Err(e),
-        _ => Ok(found),
-    }
+    Ok(found)
 }
 
-/// Translates some lines. There are none if they are in that language already.
-async fn ask(api: &ApiClient, batch: &[&str], tag: &str) -> Result<Translated, SpotifyError> {
-    let text = batch.join("\n");
+/// Translates some lines. There are none if they are in that language already, and `None` if it is not
+/// clear which translation belongs to which line.
+async fn ask(api: &ApiClient, batch: &[&str], tag: &str) -> Result<Option<Translated>, SpotifyError> {
+    let text = batch.join(BETWEEN);
     let query = [("client", "gtx"), ("sl", "auto"), ("tl", code(tag)), ("dt", "t"), ("q", &text)];
     let bad = |body: &str| SpotifyError::Status { status: 200, body: body.into() };
     let url = reqwest::Url::parse_with_params(ENDPOINT, query).map_err(|_| bad("translation address"))?;
     let bytes = api.get_public_bytes(url.as_str(), &[("User-Agent", AGENT)]).await?;
     // A page that asks for a captcha comes here too, and is no JSON.
     let answer: Value = serde_json::from_slice(&bytes).map_err(|_| bad("translation is not JSON"))?;
-    let (said, from) = parse_answer(&answer, batch.len()).ok_or_else(|| bad("translation has other lines"))?;
+    let Some((said, from)) = parse_answer(&answer, batch.len()) else { return Ok(None) };
     if same_language(&from, tag) {
-        return Ok(Translated::new());
+        return Ok(Some(Translated::new()));
     }
-    Ok(batch.iter().map(|w| w.to_string()).zip(said).collect())
+    Ok(Some(batch.iter().map(|w| w.to_string()).zip(said).collect()))
 }
 
 #[cfg(test)]
@@ -175,14 +187,39 @@ mod tests {
     }
 
     #[test]
-    fn a_part_that_fails_leaves_the_others() {
-        let bad = || Err(SpotifyError::Status { status: 200, body: String::new() });
-        let part = |a: &str, b: &str| Ok(Translated::from([(a.to_owned(), b.to_owned())]));
-        let found = together(vec![part("Hello", "Merhaba"), bad(), part("World", "Dünya")]).unwrap();
-        assert_eq!((found.len(), found["World"].as_str()), (2, "Dünya"));
-        assert!(together(vec![bad(), bad()]).is_err());
-        assert!(together(Vec::new()).unwrap().is_empty(), "a song without words has nothing to fail");
-        assert!(together(vec![Ok(Translated::new()), bad()]).is_ok(), "a part was in that language already");
+    fn lines_that_google_joined_are_not_taken_for_one() {
+        // What it answered to "Hello\nWorld".
+        let v = json!([[["Selam Dünya", "Hello\nWorld", null, null, 10]], null, "en"]);
+        assert_eq!(parse_answer(&v, 2), None);
+        assert_eq!(parse_answer(&v, 1).unwrap().0, ["Selam Dünya"]);
+        let v = json!([[["Merhaba\n\n", "Hello\n\n"], ["Dünya", "World"]], null, "en"]);
+        assert_eq!(parse_answer(&v, 2).unwrap().0, ["Merhaba", "Dünya"]);
+    }
+
+    #[tokio::test]
+    async fn joined_lines_are_asked_for_in_smaller_parts() {
+        let refused = || SpotifyError::Status { status: 429, body: String::new() };
+        let say = |part: &[&str]| part.iter().map(|w| (w.to_string(), w.to_uppercase())).collect::<Translated>();
+        let asked = std::cell::Cell::new(0);
+        // It joins "c" with whatever follows.
+        let joins = |part: Vec<&'static str>| {
+            asked.set(asked.get() + 1);
+            async move { Ok((!part.windows(2).any(|w| w[0] == "c")).then(|| say(&part))) }
+        };
+        let found = gather(vec![vec!["a", "b", "c", "d"], vec!["e", "f"]], joins).await.unwrap();
+        assert_eq!((found.len(), found["c"].as_str(), found["f"].as_str()), (6, "C", "F"));
+        assert_eq!(asked.get(), 6);
+        // Refused later on, it keeps what it has. Refused at once, it has failed and does not insist.
+        let found = gather(vec![vec!["a"], vec!["b"]], |p| async move { if p[0] == "a" { Ok(Some(say(&p))) } else { Err(refused()) } }).await;
+        assert_eq!(found.unwrap().len(), 1);
+        asked.set(0);
+        let refuses = |_| {
+            asked.set(asked.get() + 1);
+            async move { Err(refused()) }
+        };
+        assert!(gather(vec![vec!["a", "b"], vec!["c"]], refuses).await.is_err());
+        assert_eq!(asked.get(), 1);
+        assert!(gather(Vec::new(), |_| async { Ok(None) }).await.unwrap().is_empty(), "a song without words has nothing to fail");
     }
 
     #[test]
