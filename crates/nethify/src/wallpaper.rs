@@ -12,13 +12,14 @@ use std::{
 use windows::{
     core::{w, Interface, BOOL, PCWSTR},
     Win32::{
-        Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::{
             Direct2D::{Common::*, *},
             DirectWrite::*,
             Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
             Gdi::{EnumDisplayMonitors, MonitorFromWindow, RedrawWindow, BeginPaint, EndPaint, PAINTSTRUCT, HDC, HMONITOR, MONITOR_DEFAULTTONULL, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE},
         },
+        System::Threading::{CreateWaitableTimerExW, SetWaitableTimer, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS},
         UI::WindowsAndMessaging::*,
     },
 };
@@ -43,6 +44,8 @@ struct Scene {
     speed: f32,
     lines: Arc<Vec<SungLine>>,
     still: bool,
+    /// Pictures in a second.
+    fps: u64,
     /// Since when nothing plays. Between two songs that is short.
     gone: Option<Instant>,
 }
@@ -89,6 +92,7 @@ pub fn sync(d: &Desk, lines: Arc<Vec<SungLine>>) {
         speed: a.speed(),
         lines,
         still: d.extra.reduce,
+        fps: if d.extra.eco { 30 } else { 60 },
         gone: None,
     });
     if !RUNS.swap(true, Ordering::AcqRel) {
@@ -436,27 +440,56 @@ unsafe extern "system" fn window(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
         _ => unsafe { DefWindowProcW(hwnd, msg, w, l) },
     }
 }
-/// Waits, but answers messages at once: the desktop shares its input with windows inside of it.
-/// Returns how many there were, and the last one.
-unsafe fn rest(time: Duration) -> (u32, u32) {
-    let mut seen = (0, 0);
-    let end = Instant::now() + time;
-    unsafe {
-        loop {
-            let mut msg = MSG::default();
-            // Whatever comes, the next picture is not late.
-            while Instant::now() < end && PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
-                seen = (seen.0 + 1, msg.message);
-                DispatchMessageW(&msg);
+/// Waits for the next picture. The usual clock of Windows only ticks 64 times a second, which would
+/// leave out pictures, so this has one of its own.
+struct Pace {
+    timer: Option<HANDLE>,
+    due: Instant,
+}
+impl Drop for Pace {
+    fn drop(&mut self) {
+        if let Some(t) = self.timer {
+            unsafe {
+                let _ = CloseHandle(t);
             }
-            let left = end.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                break;
-            }
-            MsgWaitForMultipleObjects(None, false, left.as_millis().max(1) as u32, QS_ALLINPUT);
         }
     }
-    seen
+}
+impl Pace {
+    fn new() -> Self {
+        // Windows before 10 1803 does not know the exact kind.
+        let timer = unsafe { CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0) };
+        Self { timer: timer.ok(), due: Instant::now() }
+    }
+    /// Waits until `gap` after the last time, however long the picture took. Answers messages at once: the
+    /// desktop shares its input with windows inside of it. Returns how many there were, and the last one.
+    unsafe fn rest(&mut self, gap: Duration) -> (u32, u32) {
+        let now = Instant::now();
+        // What is missed is not made up for.
+        self.due = (self.due + gap).max(now);
+        let mut seen = (0, 0);
+        unsafe {
+            // Also when it is late, but never for long.
+            let end = self.due.max(now + Duration::from_millis(2));
+            let mut msg = MSG::default();
+            loop {
+                while Instant::now() < end && PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    seen = (seen.0 + 1, msg.message);
+                    DispatchMessageW(&msg);
+                }
+                let left = self.due.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    break;
+                }
+                // In steps of 100 ns, and from now on if it is negative.
+                let steps = -((left.as_nanos() / 100).max(1) as i64);
+                let set = self.timer.filter(|t| SetWaitableTimer(*t, &steps, 0, None, None, false).is_ok());
+                let whole = left.as_millis() as u32 + 1;
+                MsgWaitForMultipleObjects(set.as_ref().map(std::slice::from_ref), false, whole, QS_ALLINPUT);
+            }
+        }
+        seen
+    }
 }
 /// The wallpaper of one monitor.
 struct Screen {
@@ -526,6 +559,7 @@ unsafe fn run() -> windows::core::Result<()> {
         let mut art = art_of(0, None);
         let mut old: Option<Art> = None;
         let mut light = 0.;
+        let mut pace = Pace::new();
         let mut last = Instant::now();
         loop {
             let Some(s) = scene().clone() else { break };
@@ -588,12 +622,12 @@ unsafe fn run() -> windows::core::Result<()> {
             if fade >= 1. {
                 old = None
             }
-            rest(Duration::from_millis(match (seen, moves) {
-                _ if failed => 1000,
-                (true, true) => 33,
-                (true, false) => 250,
+            pace.rest(Duration::from_micros(match (seen, moves) {
+                _ if failed => 1_000_000,
+                (true, true) => 1_000_000 / s.fps,
+                (true, false) => 250_000,
                 // Nobody sees it.
-                _ => 400,
+                _ => 400_000,
             }));
         }
         screens.clear();
@@ -622,8 +656,25 @@ mod tests {
             speed: 1.,
             lines: Arc::new(lines),
             still: true,
+            fps: 60,
             gone: None,
         }
+    }
+    #[test]
+    fn it_keeps_sixty_pictures_a_second() {
+        // The machine may be busy with other tests, so the best of some tries counts.
+        let best = (0..5).map(|_| {
+            let mut pace = Pace::new();
+            let start = Instant::now();
+            for _ in 0..30 {
+                // A picture takes a while itself.
+                std::thread::sleep(Duration::from_micros(500));
+                unsafe { pace.rest(Duration::from_micros(1_000_000 / 60)) };
+            }
+            30. / start.elapsed().as_secs_f32()
+        });
+        let best = best.fold(0f32, f32::max);
+        assert!((55. ..62.).contains(&best), "{best} a second")
     }
     /// A window of our own stands for the desktop.
     #[test]
@@ -660,7 +711,7 @@ mod tests {
                 }
                 let hwnd = screen.hwnd;
                 step(line!());
-                let (many, last) = rest(Duration::from_millis(100));
+                let (many, last) = Pace::new().rest(Duration::from_millis(100));
                 assert!(many < 100, "message {last:#x} came {many} times");
                 step(line!());
                 drop(screen);
