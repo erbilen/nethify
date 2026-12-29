@@ -1,62 +1,100 @@
-<p align="center"><img src="assets/nethify_logo_512.png" width="96" alt="Nethify"></p>
+<p align="center"><img src="assets/nethify_logo_512.png" width="112" alt="Nethify"></p>
+<h1 align="center">Nethify</h1>
+<p align="center">Rust ile yazılmış, kendi oynatıcısı olan hızlı bir Windows Spotify istemcisi.</p>
+<p align="center">
+  <a href="https://github.com/erbilen/nethify/releases/latest"><b>Windows x64 için indir</b></a> ·
+  <a href="#özellikler">Özellikler</a> ·
+  <a href="#kendin-derle">Derleme</a> ·
+  <a href="README.md">English</a>
+</p>
 
-# Nethify
+<img src="docs/screenshots/tr/sanatci.jpg" alt="Nethify’da Motive’in sanatçı sayfası">
 
-[English](README.md) · [Türkçe](README_TR.md)
+## Canlı duvar kağıdı
 
-Nethify, Rust ile yazılmış bir Windows Spotify istemcisidir. Kendi oynatıcısını ve Apple Music temasını içerir.
+Çalan şarkının kapağı ve sözleri, masaüstü simgelerinin arkasında saniyede 60 kareyle akar. **Temalar → Görünüm → Canlı duvar kağıdı** ile aç.
 
-[Windows x64 için indir](https://github.com/erbilen/nethify/releases/latest) · Kurmak için **Setup** veya **Kurulum** yazan dosyayı, taşınabilir kullanım için diğer EXE dosyasını seç.
+<a href="docs/screenshots/tr/duvar-kagidi.mp4"><img src="docs/screenshots/tr/duvar-kagidi.webp" width="100%" alt="Akila’nın kapağı ve sözleriyle canlı duvar kağıdı"></a>
 
-![Nethify ana sayfası](docs/screenshots/tr/ana-sayfa.jpg)
+<p align="center"><a href="docs/screenshots/tr/duvar-kagidi.mp4"><b>▶ Sesli izle</b></a></p>
 
-![Yeat sanatçı sayfası](docs/screenshots/tr/sanatci.jpg)
+## Tam ekran sözler
 
-Discord’da Nethify adıyla etkinlik paylaşmak için Nethify Discord uygulamasının ID değerini derleme veya çalışma ortamında `NETHIFY_DISCORD_CLIENT_ID` olarak ayarla. Spotify bağlantısı kendi etkinlik ayarlarını kullanır.
+Sözler söylendikçe kelime kelime dolar. Panel için <kbd>L</kbd>, tam ekran için <kbd>F11</kbd> tuşuna bas.
 
-## Profil ve takip listeleri
+<img src="docs/screenshots/tr/sozler.jpg" alt="Tam ekran sözler">
 
-Profil resmine tıkla ve **Profil** seçeneğini aç. Ayarlar’daki hesap kartı da aynı sayfaya gider. Profil başlığındaki takipçi veya takip edilen sayısına tıklayıp listeyi açabilir, listedeki kişilerin profillerine gidebilirsin. Spotify’ın gizlediği profiller ve listeler gösterilemez.
+## Temalar
 
-Profilin üç nokta menüsünde **Profil bağlantısını kopyala** herkese açık Spotify adresini, **Profil bağlantısını kopyala (Nethify)** ise doğrudan uygulamayı açan `nethify://user/…` adresini kopyalar. İkisini de Nethify’ın arama kutusuna yapıştırabilirsin. Windows’ta bağlantı kaydı için bu özelliği içeren kurulum sürümünü kullan ve güncellemeden sonra bir kez çalıştır. Taşınabilir EXE tek başına bağlantı kaydı oluşturmaz.
+Üç görünüm var: **Spotify**, **Liquid Glass** ve **Apple Music**. 15 hazır renk temasından birini seç, kendininkini yap ya da pencere rengini müzikten alsın.
 
-### Discord’dan gelen web bağlantıları
+<img src="docs/screenshots/tr/temalar.jpg" alt="Tema galerisi">
 
-Discord varsayılan tarayıcına bir `https://open.spotify.com/user/…` adresi gönderiyorsa isteğe bağlı [Nethify Profile Links uzantısını](browser/profile-links) kullanabilirsin.
+## Kitaplığın
+
+| Ana sayfa | Çalma listesi |
+| --- | --- |
+| <img src="docs/screenshots/tr/ana-sayfa.jpg" alt="Ana sayfa"> | <img src="docs/screenshots/tr/calma-listesi.jpg" alt="Çalma listesi"> |
+
+## Özellikler
+
+**Ses**
+- Ogg Vorbis ve kayıpsız FLAC ile çalar; hesabın destekliyorsa 24 bit/44,1 kHz’e kadar çıkar. Yerel dosyaları da açar.
+- 6 veya 12 bantlı ekolayzer, 22 hazır ayar ve Lo-Fi, Yankı, Su altı gibi efektler.
+- Tek bir şarkının ya da tüm şarkıların tonunu ve temposunu değiştir.
+- **Başka ses gelince müziği kıs**, seçtiğin uygulamalardan ses gelince müziği kısar, ses bitince eski düzeyine döndürür (Windows).
+
+**Çalma listeleri**
+- **Mix**, listedeki şarkıları ritme uygun şekilde birbirine bağlar.
+- **Listeleri karıştır**, iki veya daha fazla listeden en fazla 500 farklı şarkılık bir sıra oluşturur.
+- Kendi listende şarkıları sürükleyerek sırala, ortak listelerde şarkıyı kimin eklediğini gör.
+
+**Masaüstünde**
+- Ortam ekranı: bilgisayar boştayken saati, kapağı ve sözleri tam ekran gösterir.
+- Dynamic Island: şarkı değişince ekranın üstünde açılan küçük kart. Beş tarzı var, istersen yanına piksel kedi veya köpek gelir.
+- Ambilight: pencerenin kenarları kapağın renkleriyle parlar.
+- Mini oynatıcı, altı uygulama simgesi ve başka pencerelerde de çalışan kısayollar.
+
+**Dahası**
+- Spotify Connect (beta) ile çalmayı cihazların arasında taşı.
+- Bu özelliğe sahip Premium hesaplarda Spotify DJ.
+- Nethify ya da Spotify adıyla Discord durumu.
+- Oyun profilleri: oyununla birlikte bir çalma listesi, ses düzeyi ve ekolayzer başlar (Windows).
+- OBS ile yayın: **Ayarlar**’daki adresi OBS’e Tarayıcı kaynağı olarak ekle.
+- Profil fotoğrafını ve banner’ını yalnızca bu cihazda görünecek şekilde değiştir.
+- 39 dil.
+
+**Zorunlu güncelleme**
+- Açılışta ve her 15 dakikada bir yeni sürüm arar.
+- Güncellemeyi kendisi indirir, ilerlemeyi uygulamada gösterir.
+- Kurmadan önce dosyayı SHA-256 ile doğrular.
+- **Güncelle ve yeniden başlat** düğmesi güncellemeyi kurup Nethify’ı yeniden açar.
+- Güncelleme kontrolü başarısız olursa dinlemeye devam edebilirsin.
+
+## Kurulum
+
+[Son sürümü](https://github.com/erbilen/nethify/releases/latest) indir. Kurmak için **Setup** veya **Kurulum** yazan dosyayı, taşınabilir kullanım için diğer EXE’yi seç. Sonra Spotify hesabınla giriş yap.
+
+Ayarlar `%LOCALAPPDATA%\nethify` klasöründedir.
+
+<details>
+<summary><b>Spotify profil bağlantılarını Nethify’da aç</b></summary>
+
+Profilin üç nokta menüsünde **Profil bağlantısını kopyala** herkese açık Spotify adresini, **Profil bağlantısını kopyala (Nethify)** ise uygulamayı açan `nethify://user/…` adresini kopyalar. İkisini de Nethify’ın arama kutusuna yapıştırabilirsin. `nethify://` bağlantıları için kurulum sürümünü kullan; taşınabilir EXE bağlantı kaydı oluşturmaz.
+
+Tarayıcıda açılan `open.spotify.com/user/…` adreslerini Nethify’a yönlendirmek için [Nethify Profile Links uzantısını](browser/profile-links) kur:
 
 1. Chrome’da `chrome://extensions` veya Edge’de `edge://extensions` sayfasını aç.
-2. Geliştirici modunu aç ve **Paketlenmemiş öğe yükle** ile `manifest.json` içeren `browser/profile-links` klasörünü seç. ZIP indirdiysen önce dosyaları bir klasöre çıkar.
-3. Bir profil bağlantısına tıkla. Tarayıcı izin isterse Nethify’ı açmayı onayla. Otomatik açılmazsa **Profili Nethify’da aç** düğmesini kullan.
+2. Geliştirici modunu aç, **Paketlenmemiş öğe yükle** ile `browser/profile-links` klasörünü seç.
+3. Bir profil bağlantısına tıkla ve tarayıcı sorarsa Nethify’ı açmayı onayla.
 
-Uzantı yalnızca tarayıcıda açılan Spotify kullanıcı profillerini yönlendirir. Şarkı, albüm ve çalma listesi bağlantılarını değiştirmez. Discord doğrudan Spotify uygulamasını çağırıyorsa veya tarayıcın uzantı kurulumuna izin vermiyorsa profil bağlantısını Nethify’ın arama kutusuna yapıştır.
+Uzantı yalnızca profil bağlantılarını yönlendirir; şarkı, albüm ve liste bağlantılarına dokunmaz.
 
-## Müzik ve listeler
+</details>
 
-- **Görünüm → Dynamic Island boyutu** ile hem küçük kapsülü hem açık kartı büyütebilirsin. %100 önceki boyutu korur. Biraz büyütmek için %110 seç.
+## Kendin derle
 
-- **Görünüm → Ambilight** ile pencerenin kenarlarını çalan şarkının kapak rengiyle aydınlat. Hareketi azalt seçeneği açıkken renk beklemeden değişir.
-- **Görünüm → Dynamic Island** altında **Geçici** veya **Sürekli** modunu seç. Geçici kart şarkı değişince açılır. Sürekli modda küçük kapsülün üzerine gelerek kartı genişlet. İlerleme çubuğuna tıklayarak veya sürükleyerek şarkıda istediğin yere geç. İki mod da yalnızca masaüstünde, Nethify’da ve Chrome, Discord, VS Code gibi desteklenen uygulamalarda görünür. Windows bildirimleri engellediğinde kart gizlenir.
-- **Görünüm → Dynamic Island tarzı** ile Cam, Gece, Kapak, Piksel veya Neon görünümünü seç. **Piksel hayvanlar** adanın yanına kedi, köpek ya da ikisini koyar; cinslerini ve renklerini ayrı ayrı seçebilirsin.
-- **Görünüm → Ortam ekranı** müzik çalarken bilgisayar boşta kalınca saati, kapağı ve sözleri tam ekran gösterir. Bekleme süresi 1-60 dakikadır, istersen süresiz açık kalır. **Canlı duvar kağıdı** kapağı ve sözleri masaüstünün arka planında gösterir (Windows).
-- **Ayarlar → Oyun profilleri** seçtiğin oyunla birlikte bir çalma listesi, ses seviyesi ve ekolayzer başlatır. Oyun kapanınca ses ve ekolayzer eski hâline döner (Windows).
-- **Ayarlar → OBS ile yayın** çalan şarkıyı yayınında gösterir. Verilen adresi OBS’e Tarayıcı kaynağı olarak ekle.
-- Profilinde siyah banner’ın sağ üstündeki kaleme veya **… → Profili düzenle** seçeneğine tıkla. Fotoğraf ve banner değişiklikleri hemen kaydedilir, yalnızca bu cihazda görünür. Yerel fotoğrafı kaldırınca Spotify fotoğrafın geri gelir. Banner için geniş bir görsel (yaklaşık 4:1) seç.
-
-- Kitaplıkta bir liste menüsünden **Listeleri karıştır** seçeneğini aç. En az iki liste seç. Üç pay seçeneğinin ağırlıkları 1, 2 ve 4. Sıraya en fazla 500 farklı şarkı eklenir.
-- Ayarlarda **Başka ses gelince müziği kıs** seçeneğini aç ve uygulamaları seç. Ses bitince müzik önceki düzeyine döner.
-- Kendi listende aramayı temizle, **Özel sıralama** seç ve bir ya da birkaç şarkıyı sürükle.
-- Ortak listelerde **Ekleyen** sütununa bak. Dar pencerede kişinin simgesine tıkla.
-- Görünüm bölümünden altı uygulama simgesinden birini seç.
-
-![Temalar](docs/screenshots/tr/temalar.jpg)
-
-## Güncelleme ve derleme
-
-Windows sürümü oturum açıldıktan sonra başlangıçta ve her 15 dakikada bir [GitHub sürümlerini](https://github.com/erbilen/nethify/releases) kontrol eder. Zorunlu güncelleme otomatik indirilir. SHA-256 doğrulamasından sonra güncelleme ve yeniden başlatma düğmesine bas. Kontrol başarısız olursa dinlemeye devam edebilirsin. Ayarlar aynı bilgisayardaki kurulumlarla ortak olan `%LOCALAPPDATA%\nethify` klasöründedir.
-
-![Zorunlu güncelleme ve Apple Music profil rozeti (önizleme)](docs/screenshots/zorunlu-guncelleme.png)
-
-Kararlı Rust MSVC araç zinciri ve Visual Studio C++ Build Tools ile derle.
+Kararlı Rust MSVC araç zinciri ve Visual Studio C++ Build Tools gerekir.
 
 ```powershell
 cargo test --locked -p nethify
@@ -64,6 +102,12 @@ cargo build --release --locked -p nethify
 ./scripts/package-windows.ps1
 ```
 
-Taşınabilir uygulama ve kurulum dosyası `dist/windows` klasörüne yazılır. `ana` dalına gönderilen her başarılı derleme yeni bir Windows sürümü yayımlar. [Yayın iş akışını incele](.github/workflows/release.yml).
+Taşınabilir uygulama ve kurulum dosyası `dist/windows` klasörüne yazılır. Discord’da Nethify adıyla görünmek için `NETHIFY_DISCORD_CLIENT_ID` değerini Discord uygulamanın ID’si yap (derlerken veya çalıştırırken). `ana` dalına gönderilen her başarılı derleme yeni bir Windows sürümü yayımlar, [iş akışına bak](.github/workflows/release.yml).
 
-[MIT lisansı](LICENSE) · [Üçüncü taraf oynatma kaynakları, CC BY-NC-SA 4.0](crates/nethify-core/src/playplay/data/NOTICE.md) · [Okunuş verileri](crates/nethify-core/src/readings/data/NOTICE.md)
+Katkı için [CONTRIBUTING.md](CONTRIBUTING.md), tema yapmak için [themes/AGENTS.md](themes/AGENTS.md) dosyasına bak.
+
+## Lisans
+
+[MIT](LICENSE) · [Üçüncü taraf oynatma kaynakları, CC BY-NC-SA 4.0](crates/nethify-core/src/playplay/data/NOTICE.md) · [Okunuş verileri](crates/nethify-core/src/readings/data/NOTICE.md)
+
+Nethify, Spotify tarafından yapılmamış veya onaylanmamıştır. Görsellerdeki ve videolardaki müzik, kapak ve sözlerin hakları sahiplerine aittir.
