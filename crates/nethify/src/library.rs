@@ -2273,6 +2273,10 @@ impl Desk {
         let size = choice_width(ui, words);
         self.setting_with(ui, label, size)
     }
+    /// The same, with a round "i" next to the label that tells `about` it when the pointer is on it.
+    pub fn setting_about(&self, ui: &mut Ui, label: &str, about: &str, size: f32) -> Option<Rect> {
+        self.setting_shown(label).then(|| setting_row_about(ui, label, about, size))
+    }
     /// Whether the search leaves a line with this label.
     pub fn setting_shown(&self, label: &str) -> bool {
         let query = self.v.settings_query.trim();
@@ -2421,6 +2425,10 @@ impl Desk {
     pub fn setting_switch(&self, ui: &mut Ui, label: &str, value: bool) -> bool {
         self.setting_with(ui, label, 52.).is_some_and(|a| toggle_in(ui, a, label, value))
     }
+    /// The same with an "i", see [`Self::setting_about`].
+    pub fn switch_about(&self, ui: &mut Ui, label: &str, about: &str, value: bool) -> bool {
+        self.setting_about(ui, label, about, 52.).is_some_and(|a| toggle_in(ui, a, label, value))
+    }
     /// The two sides of Music.
     pub fn light_or_dark(&mut self, ui: &mut Ui) {
         let labels = Appearance::ALL.map(|a| tr(a.1));
@@ -2525,8 +2533,13 @@ pub fn choice_width(ui: &mut Ui, words: &[&str]) -> f32 {
 }
 /// A settings line with a control of `size` points at its end.
 pub fn setting_row(ui: &mut Ui, label: &str, size: f32) -> Rect {
+    setting_row_about(ui, label, "", size)
+}
+/// The same with an "i" that tells `about` it, if there is something to tell.
+pub fn setting_row_about(ui: &mut Ui, label: &str, about: &str, size: f32) -> Rect {
     let w = ui.available_width();
-    let l = ui.layout_text(label, &TextStyle::new(15.).weight(Weight::Medium).wrap(w - size - 35.));
+    let info = if about.is_empty() { 0. } else { 28. };
+    let l = ui.layout_text(label, &TextStyle::new(15.).weight(Weight::Medium).wrap(w - size - 35. - info));
     let a = row(ui, (l.size.y + 24.).max(48.).round());
     let mut p = ui.painter();
     let theme = css::active();
@@ -2535,6 +2548,14 @@ pub fn setting_row(ui: &mut Ui, label: &str, size: f32) -> Rect {
     p.fill(a, 13., bg.fade(theme.surface_opacity.unwrap_or(1.0)));
     p.text(vec2(a.left() + 15., (a.center().y - l.size.y * 0.5).round()), &l, fg);
     drop(p);
+    if !about.is_empty() {
+        let at = Rect::from_center_size(vec2(a.left() + 15. + l.size.x + 17., a.center().y.round()), vec2(26., 26.));
+        let (r, h) = hit(ui, ("about", label), at, about);
+        ui.painter().icon(at.center(), 16., Icon::Info, fg.fade(lerp(0.5, 1., h)));
+        if r.hovered {
+            tooltip(ui.ctx, r.id, at.shrink(4.), about)
+        }
+    }
     sub(a, w - size - 14., (a.height() * 0.5 - 17.).round(), size, 34.)
 }
 

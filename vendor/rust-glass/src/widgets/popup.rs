@@ -439,8 +439,14 @@ pub fn tooltip(ctx: &mut Context, id: Id, anchor: Rect, text: &str) {
     if t < 1.0 {
         ctx.request_repaint();
     }
-    let l = ctx.text.layout(text, &TextStyle::new(12.0).weight(Weight::Medium));
-    let size = l.size + vec2(22.0, 13.0);
+    let style = TextStyle::new(12.0).weight(Weight::Medium);
+    let mut l = ctx.text.layout(text, &style);
+    // A long text gets more lines instead of a bubble across the window.
+    let long = l.size.x > 300.0;
+    if long {
+        l = ctx.text.layout(text, &style.wrap(300.0));
+    }
+    let size = l.size + if long { vec2(28.0, 20.0) } else { vec2(22.0, 13.0) };
     let mut c = vec2(anchor.center().x, anchor.min.y - 8.0 - size.y * 0.5);
     if c.y - size.y * 0.5 < 6.0 {
         c.y = anchor.max.y + 8.0 + size.y * 0.5;
@@ -449,7 +455,8 @@ pub fn tooltip(ctx: &mut Context, id: Id, anchor: Rect, text: &str) {
     let e = smoothstep(0.0, 1.0, t);
     let r = r.scale_from_center(0.9 + 0.1 * e, 0.9 + 0.1 * e);
     let layer = ctx.layer(Id::new("tooltip"), Order::Tooltip);
-    let mut g = Glass::new(r, Corner::Capsule, ctx.theme.thick).presence(e);
+    let corner = if long { 14.0.into() } else { Corner::Capsule };
+    let mut g = Glass::new(r, corner, ctx.theme.thick).presence(e);
     g.material.shadow_radius = 14.0;
     g.material.shadow_y = 5.0;
     let a = ctx.prepare_glass(key, &mut g, false);

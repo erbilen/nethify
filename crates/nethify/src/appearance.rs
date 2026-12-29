@@ -169,7 +169,12 @@ impl Desk {
         if !searching {
             library::group(ui, "Dynamic Island")
         }
-        if self.setting_switch(ui, &if searching { "Dynamic Island".to_owned() } else { name("Show", "Göster") }, self.extra.island) {
+        let label = if searching { "Dynamic Island".to_owned() } else { name("Show", "Göster") };
+        let about = said(
+            "A small card at the top of the screen shows the song while you use other apps. It hides in games and unknown apps.",
+            "Başka uygulamalardayken şarkıyı ekranın üstünde küçük bir kartta gösterir. Oyunlarda ve tanınmayan uygulamalarda gizlenir.",
+        );
+        if self.switch_about(ui, &label, about, self.extra.island) {
             self.extra.island ^= true;
             self.save()
         }
@@ -178,31 +183,42 @@ impl Desk {
         }
         let state = |e: &Extras| (e.island_pinned, e.no_island_lyrics, e.island_size, e.island_look, e.pets, e.cat, e.dog);
         let before = state(&self.extra);
-        let choose = |d: &Desk, ui: &mut Ui, key: &'static str, label: &str, words: &[&str], now: usize| {
-            let b = d.setting_of(ui, label, words)?;
+        let choose = |d: &Desk, ui: &mut Ui, key: &'static str, label: &str, about: &str, words: &[&str], now: usize| {
+            let size = library::choice_width(ui, words);
+            let b = d.setting_about(ui, label, about, size)?;
             let mut at = now;
             ui.in_rect(key, b, |ui| ui.add(Segmented::new(&mut at, words).width(b.width()))).changed().then_some(at)
         };
         let modes = if turkish { ["Geçici", "Sürekli"] } else { ["Temporary", "Always on"] };
-        if let Some(n) = choose(self, ui, "island-mode", &name("Mode", "Mod"), &modes, self.extra.island_pinned as usize) {
+        let about = said(
+            "Temporary: the card comes when the song changes and goes again. Always on: it stays, and opens with the controls when you point at it.",
+            "Geçici: Kart şarkı değişince gelir ve gider. Sürekli: Hep durur, üzerine gelince oynatma düğmeleri açılır.",
+        );
+        if let Some(n) = choose(self, ui, "island-mode", &name("Mode", "Mod"), about, &modes, self.extra.island_pinned as usize) {
             self.extra.island_pinned = n == 1
         }
         let looks = if turkish { ["Cam", "Gece", "Kapak", "Piksel", "Neon"] } else { ["Glass", "Midnight", "Cover", "Pixel", "Neon"] };
         let now = IslandLook::ALL.iter().position(|l| *l == self.extra.island_look).unwrap_or(0);
-        if let Some(n) = choose(self, ui, "island-look", &name("Look", "Tarz"), &looks, now) {
+        if let Some(n) = choose(self, ui, "island-look", &name("Look", "Tarz"), said("The colors, shape and motion of the card.", "Kartın rengi, şekli ve hareketi."), &looks, now) {
             self.extra.island_look = IslandLook::ALL[n]
         }
         let sizes = ISLAND_SIZES.map(|n| if turkish { format!("%{n}") } else { format!("{n}%") });
-        if let Some(n) = choose(self, ui, "island-size", &name("Size", "Boyut"), &sizes.each_ref().map(String::as_str), island_size_index(self.extra.island_size)) {
+        let about = said("How large the card is on the screen.", "Kartın ekrandaki büyüklüğü.");
+        if let Some(n) = choose(self, ui, "island-size", &name("Size", "Boyut"), about, &sizes.each_ref().map(String::as_str), island_size_index(self.extra.island_size)) {
             self.extra.island_size = Some(ISLAND_SIZES[n])
         }
         // Only the card that stays has room for them.
-        if self.extra.island_pinned && self.setting_switch(ui, &name("Lyrics", "Şarkı sözleri"), !self.extra.no_island_lyrics) {
+        let about = said("Shows the line that is sung in the small card.", "Söylenen satırı küçük kartta gösterir.");
+        if self.extra.island_pinned && self.switch_about(ui, &name("Lyrics", "Şarkı sözleri"), about, !self.extra.no_island_lyrics) {
             self.extra.no_island_lyrics ^= true
         }
         let names = if turkish { ["Yok", "Kedi", "Köpek", "İkisi"] } else { ["None", "Cat", "Dog", "Both"] };
         let now = Pets::ALL.iter().position(|p| *p == self.extra.pets).unwrap_or(0);
-        if let Some(n) = choose(self, ui, "island-pets", &name("Pixel pets", "Piksel hayvanlar"), &names, now) {
+        let about = said(
+            "They stand next to the card, dance to the music, wag their tails and fall asleep when it is quiet.",
+            "Kartın yanında durur, müzikle dans eder, kuyruk sallar ve sessizlikte uyurlar.",
+        );
+        if let Some(n) = choose(self, ui, "island-pets", &name("Pixel pets", "Piksel hayvanlar"), about, &names, now) {
             self.extra.pets = Pets::ALL[n]
         }
         let here: Vec<Pet> = self.extra.pets.sides().into_iter().flatten().collect();
@@ -210,7 +226,8 @@ impl Desk {
             let mut coat = if pet == Pet::Cat { self.extra.cat } else { self.extra.dog };
             let label = if pet == Pet::Cat { name("Cat", "Kedi") } else { name("Dog", "Köpek") };
             // The breed and the color share a line.
-            if let Some(b) = self.setting(ui, &label) {
+            let size = library::control_width(ui);
+            if let Some(b) = self.setting_about(ui, &label, said("The breed on the left, the color on the right.", "Solda cinsi, sağda rengi seçilir."), size) {
                 let half = (b.width() - 8.) * 0.5;
                 let mut pick = |key: &str, x: f32, names: &[&str], now: usize| {
                     let mut at = if now < names.len() { now } else { 0 };

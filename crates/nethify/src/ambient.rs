@@ -261,15 +261,19 @@ impl Desk {
         if !searching {
             library::group(ui, said("Ambient screen", "Ortam ekranı"));
         }
-        if self.setting_switch(ui, said("Open when idle", "Boşta kalınca aç"), self.extra.ambient) {
+        let about = said(
+            "While music plays and nobody uses the computer, the clock, the cover and the lyrics fill the screen. It stays away while Nethify is minimized or something else has the whole screen.",
+            "Müzik çalarken bilgisayar boşta kalınca saat, kapak ve sözler ekranı kaplar. Nethify simge durumundayken veya başka bir şey tam ekrandayken açılmaz.",
+        );
+        if self.switch_about(ui, said("Open when idle", "Boşta kalınca aç"), about, self.extra.ambient) {
             self.extra.ambient ^= true;
             self.save()
         }
         if self.extra.ambient {
             let label = said("Opens after", "Bekleme süresi");
             let size = library::control_width(ui);
-            if self.setting_shown(label) {
-                let b = library::setting_row(ui, label, size);
+            let about = said("How long nobody has to touch the mouse and the keyboard.", "Ekranın açılması için fareye ve klavyeye ne kadar dokunulmaması gerektiği.");
+            if let Some(b) = self.setting_about(ui, label, about, size) {
                 let now = minutes(self.extra.ambient_minutes);
                 let range = *MINUTES.start() as f32..=*MINUTES.end() as f32;
                 let (value, done) = library::slider_in(ui, b, "ambient-minutes", label, now as f32, range, said(" min", " dk"), now != 2);
@@ -282,22 +286,35 @@ impl Desk {
             }
         }
         let ends = [said("When you move", "Hareket edince"), said("Never by itself", "Süresiz")];
-        if let Some(b) = self.setting_of(ui, said("Closes", "Kapanma"), &ends) {
+        let about = said(
+            "When you move: the mouse or any key closes it. Never by itself: it stays until you click or press Esc.",
+            "Hareket edince: Fare veya herhangi bir tuş kapatır. Süresiz: Tıklayana ya da Esc’ye basana kadar açık kalır.",
+        );
+        let size = library::choice_width(ui, &ends);
+        if let Some(b) = self.setting_about(ui, said("Closes", "Kapanma"), about, size) {
             let mut at = self.extra.ambient_stays as usize;
             if ui.in_rect("ambient-stays", b, |ui| ui.add(Segmented::new(&mut at, &ends).width(b.width()))).changed() {
                 self.extra.ambient_stays = at == 1;
                 self.save()
             }
         }
-        if let Some(b) = self.setting(ui, said("Ambient screen now", "Şimdi göster")) {
+        let about = said("Opens it at once, without waiting.", "Beklemeden hemen açar.");
+        let size = library::control_width(ui);
+        if let Some(b) = self.setting_about(ui, said("Ambient screen now", "Şimdi göster"), about, size) {
             if pill(ui, "ambient-now", b, said("Open", "Aç"), Some(Icon::ArrowsOut), false) {
                 self.open_ambient(ui.ctx)
             }
         }
         #[cfg(any(windows, feature = "lab"))]
-        if self.setting_switch(ui, said("Live wallpaper", "Canlı duvar kağıdı"), self.extra.wallpaper) {
-            self.extra.wallpaper ^= true;
-            self.save()
+        {
+            let about = said(
+                "The cover and the lyrics behind the icons of your desktop, with moving light in the colors of the cover. Your own wallpaper is back when the music ends.",
+                "Masaüstü simgelerinin arkasında kapak ve sözler, kapağın renklerinde hareketli ışıkla. Müzik kapanınca kendi duvar kağıdın geri gelir.",
+            );
+            if self.switch_about(ui, said("Live wallpaper", "Canlı duvar kağıdı"), about, self.extra.wallpaper) {
+                self.extra.wallpaper ^= true;
+                self.save()
+            }
         }
     }
 }

@@ -10250,6 +10250,12 @@ async fn new_settings() {
         w.adjust().await;
         w.scroll_to(if turkish { "Göster" } else { "Show" }, 160.).await;
         w.save(&format!("settings-island-{tag}"));
+        // The "i" next to a name tells what it does.
+        let about = if turkish { "Geçici: Kart şarkı değişince gelir ve gider. Sürekli: Hep durur, üzerine gelince oynatma düğmeleri açılır." } else { "Temporary: the card comes when the song changes and goes again. Always on: it stays, and opens with the controls when you point at it." };
+        let p = w.find(about).expect("an i next to the mode");
+        w.at(p);
+        w.frames(60);
+        w.save(&format!("settings-about-{tag}"));
         i18n::set(Language::English);
     }
 }
