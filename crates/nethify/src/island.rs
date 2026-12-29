@@ -482,7 +482,7 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 if old_phase != phase || old_shape != (wide, tall) {
                     canvas.base.clear();
                 }
-                canvas.render(
+                let moves = canvas.render(
                     song,
                     cover.art.as_ref(),
                     drag.or(seek_preview.map(|(ms, _)| ms)).unwrap_or(position),
@@ -494,9 +494,9 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 last_hover = hover;
                 last_playing = playing;
                 next_frame =
-                    now + Duration::from_millis(match (playing && !song.reduce, line) {
-                        (true, Some(_)) => 33,
-                        (true, None) => 100,
+                    now + Duration::from_millis(match (playing && !song.reduce, moves) {
+                        (true, true) => 33,
+                        (true, false) => 100,
                         _ => 500,
                     });
             }
@@ -529,7 +529,8 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                 first = false;
             }
-            let idle = compact && phase == 0. && age > 0.4 && (line.is_none() || !playing) && (wide == 0. || wide == 1.);
+            let settled = [wide, tall].iter().all(|t| *t == 0. || *t == 1.);
+            let idle = compact && phase == 0. && age > 0.4 && settled && next_frame > now + Duration::from_millis(40);
             std::thread::sleep(Duration::from_millis(if idle { 45 } else { 16 }));
         }
         let _ = DestroyWindow(hwnd);
@@ -663,7 +664,8 @@ impl Canvas {
         (85. + 111. * (k + (1. - k) * self.wide), 25. + 74. * k + 10. * self.tall * (1. - k))
     }
     /// A line of the lyrics. One that is too long moves along while it is sung, unless it is to be `still`.
-    fn sung(&self, s: &str, rect: [f32; 4], size: f32, bold: bool, shade: u8, part: f32, still: bool) {
+    /// Tells whether it moves now.
+    fn sung(&self, s: &str, rect: [f32; 4], size: f32, bold: bool, shade: u8, part: f32, still: bool) -> bool {
         let [left, top, right, bottom] = rect.map(|v| (v * self.scale).round() as i32);
         let rtl = s.chars().find(|c| c.is_alphabetic()).is_some_and(|c| ('\u{590}'..='\u{8ff}').contains(&c));
         let mut words: Vec<u16> = s.encode_utf16().collect();
@@ -691,8 +693,9 @@ impl Canvas {
                 place.right = place.left + all.right - all.left
             }
             DrawTextW(self.dc, &mut words, &mut place, style);
-            RestoreDC(self.dc, saved);
+            let _ = RestoreDC(self.dc, saved);
             let _ = DeleteObject(font.into());
+            over > 0 && !still && (0.1..0.85).contains(&part)
         }
     }
     fn background(&mut self, art: Option<&image::RgbImage>) {
@@ -755,6 +758,7 @@ impl Canvas {
         }
         self.with_art = art.is_some();
     }
+    /// Tells whether the words move, so that the next picture is wanted soon.
     fn render(
         &mut self,
         song: &Song,
@@ -764,7 +768,8 @@ impl Canvas {
         hover: Option<Command>,
         age: f32,
         verse: Option<Verse>,
-    ) {
+    ) -> bool {
+        let mut moves = false;
         if self.base.is_empty() || self.with_art != art.is_some() {
             self.background(art)
         }
@@ -797,9 +802,10 @@ impl Canvas {
             let shade = |full: f32| (64. + (full - 64.) * seen) as u8;
             let (left, right, y) = (258. - half_w, 146. + half_w, 7. + half_h + (1. - come) * 5.);
             let up = 13. * self.tall;
-            self.sung(&line.words, [left, y - up - 16., right, y - up + 16.], 22., true, shade(255.), part, song.reduce);
+            moves = since < 260. && !song.reduce;
+            moves |= self.sung(&line.words, [left, y - up - 16., right, y - up + 16.], 22., true, shade(255.), part, song.reduce);
             if !line.below.is_empty() && self.tall > 0.6 {
-                self.sung(&line.below, [left, y + 2., right, y + 28.], 17., false, shade(200.), part, song.reduce);
+                moves |= self.sung(&line.below, [left, y + 2., right, y + 28.], 17., false, shade(200.), part, song.reduce);
             }
         }
         if reveal > 0. {
@@ -902,7 +908,7 @@ impl Canvas {
             );
         }
         if reveal == 0. {
-            return;
+            return moves;
         }
         if let Some(c) = hover {
             pill(
@@ -947,6 +953,7 @@ impl Canvas {
                 }
             }
         }
+        moves
     }
 }
 
@@ -1082,7 +1089,7 @@ fn the_line_that_is_sung_is_found() {
 fn a_line_opens_the_small_card_and_stays_inside() {
     let song = Song { title: "Talk".into(), artist: "Yeat".into(), duration: 173000, art: None, reduce: false, size: 0, pinned: true, generation: 0 };
     let long = "A line that is much too long for the small card and has to move along while it is sung";
-    let lines = [("Every lamp along the harbour", ""), (long, "Söylenirken kayması gereken, küçük karta sığmayacak kadar uzun bir satır, gerçekten çok uzun"), ("東京の空", "Tokyo’nun gökyüzü"), ("שלום לכולם", "Herkese merhaba")];
+    let lines = [("Every lamp", ""), (long, "Söylenirken kayması gereken, küçük karta sığmayacak kadar uzun bir satır, gerçekten çok uzun"), ("東京の空", "Tokyo’nun gökyüzü"), ("שלום לכולם", "Herkese merhaba")];
     for scale in [0.5, 0.625, 1., 1.5, 2.25] {
         let mut canvas = Canvas::new(scale).unwrap();
         for (n, (words, below)) in lines.into_iter().enumerate() {
@@ -1091,7 +1098,11 @@ fn a_line_opens_the_small_card_and_stays_inside() {
                 for (k, wide) in [(0., 1.), (0., 0.7), (0.2, 1.), (1., 1.)] {
                     (canvas.expansion, canvas.wide, canvas.tall) = (k, wide, if below.is_empty() { 0. } else { wide });
                     canvas.base.clear();
-                    canvas.render(&song, None, ms, true, None, 1., Some(Verse { line: &line, ms }));
+                    let moves = canvas.render(&song, None, ms, true, None, 1., Some(Verse { line: &line, ms }));
+                    if k == 0. && wide == 1. {
+                        // A short line lights up and then stands still.
+                        assert_eq!(moves, ms < 1260 || (n == 1 && ms == 3000), "{scale} {words} {ms}");
+                    }
                     let data = unsafe { std::slice::from_raw_parts(canvas.bits, canvas.base.len()) };
                     // Nothing is painted where the card is not.
                     assert!(data.iter().zip(&canvas.base).all(|(p, b)| *b != 0 || *p == 0), "{scale} {words} {ms} {k}");

@@ -213,6 +213,7 @@ impl Desk {
     }
     pub fn toggle_translation(&mut self) {
         self.extra.lyric_translation ^= true;
+        self.v.untranslated = false;
         // Those that failed are asked for again.
         self.v.translations.retain(|_, t| t.as_ref().is_none_or(|t| !t.is_empty()));
         self.save()

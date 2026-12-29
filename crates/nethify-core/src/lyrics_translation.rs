@@ -91,21 +91,53 @@ pub async fn translate(api: &ApiClient, l: &Lyrics, tag: &str) -> Result<Vec<Str
     if let Some(found) = supplied(l, tag, &lines) {
         return Ok(own(&found));
     }
-    let mut found = HashMap::new();
+    let mut answers = Vec::new();
     for batch in batches(&lines) {
-        let text = batch.join("\n");
-        let query = [("client", "gtx"), ("sl", "auto"), ("tl", code(tag)), ("dt", "t"), ("q", &text)];
-        let bad = |body: &str| SpotifyError::Status { status: 200, body: body.into() };
-        let url = reqwest::Url::parse_with_params(ENDPOINT, query).map_err(|_| bad("translation address"))?;
-        let bytes = api.get_public_bytes(url.as_str(), &[("User-Agent", AGENT)]).await?;
-        // A page that asks for a captcha comes here too, and is no JSON.
-        let answer: Value = serde_json::from_slice(&bytes).map_err(|_| bad("translation is not JSON"))?;
-        let (said, from) = parse_answer(&answer, batch.len()).ok_or_else(|| bad("translation has other lines"))?;
-        if !same_language(&from, tag) {
-            found.extend(batch.into_iter().map(str::to_owned).zip(said))
+        let answer = ask(api, &batch, tag).await;
+        // One that does not answer would not answer the next time either.
+        let silent = matches!(&answer, Err(e) if !matches!(e, SpotifyError::Status { status: 200, .. }));
+        answers.push(answer);
+        if silent {
+            break;
         }
     }
-    Ok(own(&found))
+    Ok(own(&together(answers)?))
+}
+
+type Translated = HashMap<String, String>;
+
+/// Part of a song is better than nothing. It has failed only if no part of it came.
+fn together(answers: Vec<Result<Translated, SpotifyError>>) -> Result<Translated, SpotifyError> {
+    let (mut found, mut came, mut failed) = (Translated::new(), answers.is_empty(), None);
+    for answer in answers {
+        match answer {
+            Ok(lines) => {
+                came = true;
+                found.extend(lines)
+            }
+            Err(e) => failed = Some(e),
+        }
+    }
+    match failed {
+        Some(e) if !came => Err(e),
+        _ => Ok(found),
+    }
+}
+
+/// Translates some lines. There are none if they are in that language already.
+async fn ask(api: &ApiClient, batch: &[&str], tag: &str) -> Result<Translated, SpotifyError> {
+    let text = batch.join("\n");
+    let query = [("client", "gtx"), ("sl", "auto"), ("tl", code(tag)), ("dt", "t"), ("q", &text)];
+    let bad = |body: &str| SpotifyError::Status { status: 200, body: body.into() };
+    let url = reqwest::Url::parse_with_params(ENDPOINT, query).map_err(|_| bad("translation address"))?;
+    let bytes = api.get_public_bytes(url.as_str(), &[("User-Agent", AGENT)]).await?;
+    // A page that asks for a captcha comes here too, and is no JSON.
+    let answer: Value = serde_json::from_slice(&bytes).map_err(|_| bad("translation is not JSON"))?;
+    let (said, from) = parse_answer(&answer, batch.len()).ok_or_else(|| bad("translation has other lines"))?;
+    if same_language(&from, tag) {
+        return Ok(Translated::new());
+    }
+    Ok(batch.iter().map(|w| w.to_string()).zip(said).collect())
 }
 
 #[cfg(test)]
@@ -140,6 +172,17 @@ mod tests {
         assert_eq!(parse_answer(&v, 2), Some((vec!["Merhaba".into(), "Dün".into()], "en".into())));
         assert_eq!(parse_answer(&v, 3), None);
         assert_eq!(parse_answer(&json!({}), 1), None);
+    }
+
+    #[test]
+    fn a_part_that_fails_leaves_the_others() {
+        let bad = || Err(SpotifyError::Status { status: 200, body: String::new() });
+        let part = |a: &str, b: &str| Ok(Translated::from([(a.to_owned(), b.to_owned())]));
+        let found = together(vec![part("Hello", "Merhaba"), bad(), part("World", "Dünya")]).unwrap();
+        assert_eq!((found.len(), found["World"].as_str()), (2, "Dünya"));
+        assert!(together(vec![bad(), bad()]).is_err());
+        assert!(together(Vec::new()).unwrap().is_empty(), "a song without words has nothing to fail");
+        assert!(together(vec![Ok(Translated::new()), bad()]).is_ok(), "a part was in that language already");
     }
 
     #[test]

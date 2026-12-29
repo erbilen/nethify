@@ -2222,10 +2222,13 @@ impl Desk {
                             }
                             if self.pages.len() > 32 {
                                 // The way back is short: those are the last to go.
+                                let song = self.audio.now_playing.as_ref().map(|t| t.uri.as_str());
                                 let near = |k: &Route| self.v.past.iter().rev().chain(self.v.forward.iter().rev()).take(12).any(|r| r == k);
                                 self.pages.retain(|k, _| {
                                     *k == self.route
                                         || near(k)
+                                        // They are on the screen, or in the island.
+                                        || matches!(k, Route::Lyrics(uri) if Some(uri.as_str()) == song)
                                         || *k == Route::Profile
                                         || matches!(k, Route::Home(_) | Route::Library(_))
                                         || k.uri() == LIKED
@@ -2455,9 +2458,12 @@ impl Desk {
                     ctx.request_repaint()
                 }
                 Event::Translation(key, found) => {
-                    if found.is_none() {
+                    let failed = found.is_none();
+                    // The translator may be out of reach for a while. That is not said again for every song.
+                    if failed && !std::mem::replace(&mut self.v.untranslated, failed) {
                         ctx.toast(Some(Icon::Warning), tr("Couldn’t translate the lyrics"))
                     }
+                    self.v.untranslated = failed;
                     // Without one it stays empty, so that nothing asks again in every frame.
                     self.v.translations.insert(key, Some(Arc::new(found.unwrap_or_default())));
                     ctx.request_repaint()
