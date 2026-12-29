@@ -71,7 +71,7 @@ const CATS: [Breed; 4] = [
     ("Tabby", "Tekir", "tabby", [[244, 160, 70], [205, 110, 40]]),
     ("Siamese", "Siyam", "siamese", [[240, 222, 190], [112, 78, 66]]),
     ("Persian", "İran", "persian", [[172, 176, 192], [128, 132, 152]]),
-    ("Turkish Van", "Van", "van", [[214, 134, 70], [176, 98, 44]]),
+    ("Turkish Van", "Van", "van", [[255, 250, 240], [216, 206, 204]]),
 ];
 const DOGS: [Breed; 4] = [
     ("Beagle", "Beagle", "beagle", [[214, 160, 104], [128, 80, 50]]),
@@ -191,11 +191,6 @@ pub fn draw(pet: Pet, coat: Coat, mood: Mood, t: f32, still: bool, turned: bool)
     };
     put(&mut to, &format!("{tails} tail{tail}"), down + 3, fur, tail_as);
     put(&mut to, &format!("{kind} {breed} body"), down, fur, eyes);
-    // A closed eye of a Van cat is amber when it is open, as collars are.
-    if shut && breed == "van" {
-        to[down + 5][17] = Some(fur[1]);
-        to[down + 6][17] = Some(fur[1])
-    }
     put(&mut to, &format!("{kind} legs{legs}"), down + 13, fur, legs_as);
     if turned {
         to.iter_mut().for_each(|l| l.reverse())
@@ -254,6 +249,15 @@ mod tests {
         }
         // Settings of another version do not break it.
         draw(Pet::Cat, Coat { breed: 90, fur: 90 }, Mood::Dances, 1., false, true);
+    }
+    #[test]
+    fn a_van_cat_is_white_with_a_blue_and_a_green_eye() {
+        let cat = draw(Pet::Cat, Coat { breed: 3, fur: 0 }, Mood::Waits, 0., true, false);
+        let eyes = &cat[H - TALL + 5];
+        assert_eq!((eyes[14], eyes[17]), (Some([90, 180, 255]), Some([40, 200, 120])));
+        for c in [b'O', b'D', b'W'].map(|l| color(l, CATS[3].3).unwrap()) {
+            assert!(c.iter().all(|v| *v > 200), "{c:?}")
+        }
     }
     #[test]
     fn nobody_comes_unasked() {
