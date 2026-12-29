@@ -310,8 +310,8 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
         let mut drag = None;
         let mut expanded_until = start;
         let mut phase = if song.pinned { 0_f32 } else { 1. };
-        // How far the small card is open for a line, and for its translation.
-        let (mut wide, mut tall) = (0_f32, 0_f32);
+        // How far the small card is open for a line.
+        let mut wide = 0_f32;
         let mut sung = None;
         let mut previous = start;
         let mut last_y = i32::MIN;
@@ -372,11 +372,10 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 (phase + dt / 0.36).min(1.)
             };
             let line = line_at(&lines, position).filter(|_| song.pinned);
-            let old_shape = (wide, tall);
+            let old_wide = wide;
             wide = step(wide, line.is_some(), dt, 0.30, song.reduce);
-            tall = step(tall, line.is_some_and(|l| !l.below.is_empty()), dt, 0.24, song.reduce);
             let from = line.map(|l| l.from);
-            if old_phase != phase || old_shape != (wide, tall) || sung != from {
+            if old_phase != phase || old_wide != wide || sung != from {
                 sung = from;
                 next_frame = now;
             }
@@ -478,8 +477,8 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 first || now >= next_frame || hover != last_hover || playing != last_playing;
             if redraw {
                 canvas.expansion = smooth(phase);
-                (canvas.wide, canvas.tall) = (smooth(wide), smooth(tall));
-                if old_phase != phase || old_shape != (wide, tall) {
+                canvas.wide = smooth(wide);
+                if old_phase != phase || old_wide != wide {
                     canvas.base.clear();
                 }
                 let moves = canvas.render(
@@ -529,7 +528,7 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                 first = false;
             }
-            let settled = [wide, tall].iter().all(|t| *t == 0. || *t == 1.);
+            let settled = wide == 0. || wide == 1.;
             let idle = compact && phase == 0. && age > 0.4 && settled && next_frame > now + Duration::from_millis(40);
             std::thread::sleep(Duration::from_millis(if idle { 45 } else { 16 }));
         }
@@ -548,9 +547,8 @@ struct Canvas {
     base: Vec<u32>,
     with_art: bool,
     expansion: f32,
-    /// From 0 to 1, how far the small card is open for a line and for a second one below it.
+    /// From 0 to 1, how far the small card is open for a line.
     wide: f32,
-    tall: f32,
 }
 impl Drop for Canvas {
     fn drop(&mut self) {
@@ -612,7 +610,6 @@ impl Canvas {
                 with_art: false,
                 expansion: 1.,
                 wide: 0.,
-                tall: 0.,
             })
         }
     }
@@ -661,7 +658,7 @@ impl Canvas {
     /// Half the width and half the height of the card.
     fn half(&self) -> (f32, f32) {
         let k = self.expansion;
-        (85. + 111. * (k + (1. - k) * self.wide), 25. + 74. * k + 10. * self.tall * (1. - k))
+        (85. + 111. * (k + (1. - k) * self.wide), 25. + 74. * k)
     }
     /// A line of the lyrics. One that is too long moves along while it is sung, unless it is to be `still`.
     /// Tells whether it moves now.
@@ -710,7 +707,7 @@ impl Canvas {
         let k = self.expansion;
         let (half_w, half_h) = self.half();
         let cx = 230. - half_w + 33. * k;
-        let cy = 32. + 28. * k + 10. * self.tall * (1. - k);
+        let cy = 32. + 28. * k;
         let side = 17. + 18. * k;
         for j in 0..self.size.cy {
             for i in 0..self.size.cx {
@@ -788,10 +785,9 @@ impl Canvas {
         let (half_w, half_h) = self.half();
         // How far the small card reaches further than without a line.
         let more = half_w - 85. - 111. * k;
-        let lower = half_h - 25. - 74. * k;
         if k < 0.3 && art.is_none() {
-            let (x, y) = (more.round() as i32, lower.round() as i32);
-            self.text("♫", [136 - x, 14 + y, 163 - x, 50 + y], 21., true, 0xffffff, false);
+            let x = more.round() as i32;
+            self.text("♫", [136 - x, 14, 163 - x, 50], 21., true, 0xffffff, false);
         }
         if let Some(Verse { line, ms }) = verse.filter(|_| k < 0.3 && self.wide > 0.6) {
             let since = ms.saturating_sub(line.from) as f32;
@@ -801,12 +797,8 @@ impl Canvas {
             let seen = come * (1. - k / 0.3) * ((self.wide - 0.6) / 0.4).min(1.);
             let shade = |full: f32| (64. + (full - 64.) * seen) as u8;
             let (left, right, y) = (258. - half_w, 146. + half_w, 7. + half_h + (1. - come) * 5.);
-            let up = 13. * self.tall;
             moves = since < 260. && !song.reduce;
-            moves |= self.sung(&line.words, [left, y - up - 16., right, y - up + 16.], 22., true, shade(255.), part, song.reduce);
-            if !line.below.is_empty() && self.tall > 0.6 {
-                moves |= self.sung(&line.below, [left, y + 2., right, y + 28.], 17., false, shade(200.), part, song.reduce);
-            }
+            moves |= self.sung(&line.words, [left, y - 16., right, y + 16.], 22., true, shade(255.), part, song.reduce);
         }
         if reveal > 0. {
             self.text(
@@ -900,7 +892,7 @@ impl Canvas {
             };
             pill(
                 243. + 102. * k + more + 6. * n as f32,
-                32. + 28. * k + lower,
+                32. + 28. * k,
                 1.8,
                 height * (0.75 + 0.25 * k),
                 1.8,
@@ -1080,7 +1072,7 @@ fn render_card() {
 }
 #[test]
 fn the_line_that_is_sung_is_found() {
-    let line = |from, until, words: &str| SungLine { from, until, words: words.into(), below: String::new() };
+    let line = |from, until, words: &str| SungLine { from, until, words: words.into() };
     let lines = [line(1000, 2000, "a"), line(2000, 3000, "b"), line(9000, 9500, "c")];
     let at = |ms| line_at(&lines, ms).map(|l| l.words.as_str());
     assert_eq!([500, 1000, 1999, 2000, 5000, 9000, 9500].map(at), [None, Some("a"), Some("a"), Some("b"), None, Some("c"), None]);
@@ -1089,14 +1081,14 @@ fn the_line_that_is_sung_is_found() {
 fn a_line_opens_the_small_card_and_stays_inside() {
     let song = Song { title: "Talk".into(), artist: "Yeat".into(), duration: 173000, art: None, reduce: false, size: 0, pinned: true, generation: 0 };
     let long = "A line that is much too long for the small card and has to move along while it is sung";
-    let lines = [("Every lamp", ""), (long, "Söylenirken kayması gereken, küçük karta sığmayacak kadar uzun bir satır, gerçekten çok uzun"), ("東京の空", "Tokyo’nun gökyüzü"), ("שלום לכולם", "Herkese merhaba")];
+    let lines = ["Every lamp", long, "東京の空", "שלום לכולם"];
     for scale in [0.5, 0.625, 1., 1.5, 2.25] {
         let mut canvas = Canvas::new(scale).unwrap();
-        for (n, (words, below)) in lines.into_iter().enumerate() {
-            let line = SungLine { from: 1000, until: 5000, words: words.into(), below: below.into() };
+        for (n, words) in lines.into_iter().enumerate() {
+            let line = SungLine { from: 1000, until: 5000, words: words.into() };
             for ms in [1000, 1100, 3000, 4999] {
                 for (k, wide) in [(0., 1.), (0., 0.7), (0.2, 1.), (1., 1.)] {
-                    (canvas.expansion, canvas.wide, canvas.tall) = (k, wide, if below.is_empty() { 0. } else { wide });
+                    (canvas.expansion, canvas.wide) = (k, wide);
                     canvas.base.clear();
                     let moves = canvas.render(&song, None, ms, true, None, 1., Some(Verse { line: &line, ms }));
                     if k == 0. && wide == 1. {
@@ -1124,7 +1116,7 @@ fn a_line_opens_the_small_card_and_stays_inside() {
             }
         }
         // Without a line it is as small as before.
-        (canvas.expansion, canvas.wide, canvas.tall) = (0., 0., 0.);
+        (canvas.expansion, canvas.wide) = (0., 0.);
         assert_eq!(canvas.half(), (85., 25.));
     }
 }

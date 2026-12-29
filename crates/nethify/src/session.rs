@@ -2073,9 +2073,6 @@ impl Desk {
                         }
                     }
                 }
-                Event::Translation(key, found) if sings => {
-                    self.v.translations.insert(key, Some(Arc::new(found.unwrap_or_default())));
-                }
                 event => self.waiting.push_back(event),
             }
         }
@@ -2455,17 +2452,6 @@ impl Desk {
                 }
                 Event::Readings(uri, found) => {
                     self.v.readings.insert(uri, Some(Arc::new(found)));
-                    ctx.request_repaint()
-                }
-                Event::Translation(key, found) => {
-                    let failed = found.is_none();
-                    // The translator may be out of reach for a while. That is not said again for every song.
-                    if failed && !std::mem::replace(&mut self.v.untranslated, failed) {
-                        ctx.toast(Some(Icon::Warning), tr("Couldn’t translate the lyrics"))
-                    }
-                    self.v.untranslated = failed;
-                    // Without one it stays empty, so that nothing asks again in every frame.
-                    self.v.translations.insert(key, Some(Arc::new(found.unwrap_or_default())));
                     ctx.request_repaint()
                 }
                 Event::Played(songs) => {

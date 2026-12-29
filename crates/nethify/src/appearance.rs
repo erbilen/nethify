@@ -288,7 +288,7 @@ impl Desk {
                     self.extra.no_island_lyrics ^= true;
                     self.save()
                 }
-                self.say(ui, if turkish { "Söylenen satır küçük kartta görünür. Çeviri açıksa altında o da yer alır." } else { "Shows the line that is sung in the compact card, with its translation if that is on." })
+                self.say(ui, if turkish { "Söylenen satır küçük kartta görünür." } else { "Shows the line that is sung in the compact card." })
             }
             let size_label = if turkish { "Dynamic Island boyutu" } else { "Dynamic Island size" };
             let sizes = island::SIZES.map(|n| if turkish { format!("%{n}") } else { format!("{n}%") });

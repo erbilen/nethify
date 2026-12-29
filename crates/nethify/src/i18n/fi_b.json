@@ -998,10 +998,6 @@
  "Playlist blend": "Soittolistasekoitus",
  "8D Audio": "8D-ääni",
  "The song circles around your head. Use headphones": "Kappale kiertää pääsi ympäri. Käytä kuulokkeita",
- "Couldn’t translate the lyrics": "Sanoituksia ei voitu kääntää",
- "Translate lyrics": "Käännä sanoitukset",
- "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "Näyttää jokaisen rivin sovelluksen kielellä. Jos Spotifylla ei ole käännöstä, sanoitukset lähetetään Google Kääntäjään.",
- "Translation": "Käännös",
  "Ambilight moves with the beat": "Ambilight liikkuu rytmissä",
  "The light follows the bass and takes two colors from the cover. Uses a little more power.": "Valo seuraa bassoa ja ottaa kannesta kaksi väriä. Kuluttaa hieman enemmän virtaa."
 }

@@ -95,11 +95,6 @@ impl Language {
         self.info().name
     }
 
-    /// Its tag, such as `tr-TR`.
-    pub fn tag(self) -> &'static str {
-        self.info().tag
-    }
-
     /// Between the whole part of a number and its fraction.
     pub fn decimal(self) -> char {
         if self.info().group == ',' { '.' } else { ',' }

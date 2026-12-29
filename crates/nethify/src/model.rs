@@ -895,9 +895,6 @@ pub struct Extras {
     /// Japanese, Korean and Chinese in Latin letters below the words.
     #[serde(default)]
     pub lyric_latin: bool,
-    /// The language of the interface below the words.
-    #[serde(default)]
-    pub lyric_translation: bool,
     /// From before there were modes. [`Desk::new`] turns it into one.
     #[serde(skip_serializing)]
     pub no_sweep: bool,
@@ -1175,11 +1172,7 @@ pub struct View {
     pub played_known: bool,
     /// By song. `None` while they are worked out.
     pub readings: HashMap<String, Option<Arc<Vec<nethify_core::readings::LineReading>>>>,
-    /// By song and language, see [`verse::translation_key`]. `None` while they are asked for.
-    pub translations: HashMap<String, Option<Arc<Vec<String>>>>,
     pub ambilight: shell::Beat,
-    /// The last translation failed, which was said once.
-    pub untranslated: bool,
     #[cfg(windows)]
     pub sung: verse::Sung,
     /// The song that went into the played ones last.

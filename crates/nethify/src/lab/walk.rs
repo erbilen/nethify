@@ -4556,15 +4556,6 @@ async fn lyrics_are_sung() {
         w.wait().await;
         assert!(!w.desk().extra.lyric_latin && w.desk().extra.no_furigana);
         w.save(&format!("ly-{tag}-10-words-only"));
-        w.click("Translation");
-        w.wait().await;
-        w.wait().await;
-        assert!(w.desk().extra.lyric_translation);
-        let key = verse::translation_key(&uri, "en-US");
-        assert_eq!(w.desk().v.translations[&key].as_ref().expect("translation")[4], "[en-US] And start again from two");
-        w.save(&format!("ly-{tag}-11-translated"));
-        w.click("Translation");
-        assert!(!w.desk().extra.lyric_translation);
         w.desk().extra.no_furigana = false
     }
 }

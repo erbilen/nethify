@@ -9,7 +9,6 @@ use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
 use nethify_proto::endpoints::SPCLIENT_BASE;
 use serde_json::Value;
-use std::collections::HashMap;
 use std::time::Duration;
 
 /// LRCLIB asks clients to say who they are.
@@ -90,8 +89,6 @@ pub struct Lyrics {
     pub provider_display_name: Option<String>,
     pub language: Option<String>,
     pub is_rtl: bool,
-    /// Translations that came with the lyrics: the language, and each line with its translation.
-    pub translations: Vec<(String, HashMap<String, String>)>,
 }
 
 fn xml_name(name: &[u8]) -> &[u8] {
@@ -229,11 +226,9 @@ pub fn parse_lyrics(v: &Value) -> Option<Lyrics> {
             });
         }
     }
-    let translations = parse_translations(l, &lines);
     Some(Lyrics {
         sync_type,
         lines,
-        translations,
         provider: l.get("provider").and_then(|x| x.as_str()).map(String::from),
         provider_display_name: l
             .get("providerDisplayName")
@@ -245,22 +240,6 @@ pub fn parse_lyrics(v: &Value) -> Option<Lyrics> {
             .and_then(|x| x.as_bool())
             .unwrap_or(false),
     })
-}
-
-/// Spotify has translations of some songs, for each line of its own lyrics.
-fn parse_translations(l: &Value, lines: &[LyricLine]) -> Vec<(String, HashMap<String, String>)> {
-    let found = l.get("alternatives").and_then(Value::as_array).into_iter().flatten().filter_map(|a| {
-        let language = a.get("language")?.as_str()?.to_owned();
-        let said = a.get("lines")?.as_array()?;
-        // With another number of lines nobody knows which belong together.
-        if said.len() != lines.len() {
-            return None;
-        }
-        let words = |v: &Value| v.as_str().or_else(|| v.get("words")?.as_str()).map(|s| s.trim().to_owned());
-        let pairs = lines.iter().zip(said).filter_map(|(line, v)| Some((line.words.trim().to_owned(), words(v)?)));
-        Some((language, pairs.filter(|(a, b)| !a.is_empty() && !b.is_empty()).collect()))
-    });
-    found.collect()
 }
 
 fn parse_lrc_timestamp(s: &str) -> Option<u64> {
@@ -552,7 +531,6 @@ pub async fn load_lyrics(api: &ApiClient, track_uri: &str) -> Result<Lyrics, Spo
         None if best => None,
         None => tokio::time::timeout(LRCLIB_WAIT[spotify.is_err() as usize], lrclib).await.ok().flatten(),
     };
-    let translations = spotify.as_ref().map_or(Vec::new(), |l| l.translations.clone());
     let (mut best, records) = match (spotify, lrclib) {
         (Ok(a), Some((b, mut records))) if precision(&b) > precision(&a) => {
             records.push(a);
@@ -563,7 +541,6 @@ pub async fn load_lyrics(api: &ApiClient, track_uri: &str) -> Result<Lyrics, Spo
         (spotify, None) => (spotify?, Vec::new()),
     };
     mend(&mut best, &records);
-    best.translations = translations;
     Ok(best)
 }
 

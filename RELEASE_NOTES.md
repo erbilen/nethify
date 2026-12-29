@@ -2,8 +2,8 @@
 
 ## What’s new
 
-- **Lyrics translation works:** Translations were thrown away when Google Translate joined short lines. Each line now gets its own translation. Press Translation below the lyrics to turn it on.
+- **Lyrics translation is gone:** It did not work reliably, so its button and setting were removed. Nethify no longer sends lyrics to Google Translate. Lyrics in Dynamic Island, 8D Audio and Ambilight with the beat stay as they are.
 
 ## Yenilikler
 
-- **Şarkı sözü çevirisi düzeldi:** Google Çeviri kısa satırları birleştirince çeviri hiç görünmüyordu. Artık her satır kendi çevirisini alıyor. Açmak için sözlerin altındaki Çeviri düğmesine bas.
+- **Şarkı sözü çevirisi kaldırıldı:** Güvenilir çalışmadığı için düğmesi ve ayarı kaldırıldı. Nethify artık şarkı sözlerini Google Çeviri’ye göndermiyor. Dynamic Island’daki sözler, 8D ses ve ritme uyan Ambilight aynen duruyor.

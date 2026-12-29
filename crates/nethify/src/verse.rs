@@ -47,6 +47,74 @@ pub fn next_light(ctx: &mut Context, ms: u64, least: Duration) {
         wait => ctx.request_repaint_after(wait),
     }
 }
+/// A line for the island, and the time in the song when it is there.
+#[cfg(any(windows, test))]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SungLine {
+    pub from: u64,
+    pub until: u64,
+    pub words: String,
+}
+/// Lines go on until the next one if that comes this soon.
+#[cfg(any(windows, test))]
+const BREATH: u64 = 2500;
+
+/// The lines with their times moved by `offset`. Lyrics without times have none.
+#[cfg(any(windows, test))]
+fn sung_lines(l: &lyrics::Lyrics, duration: u64, offset: i32) -> Vec<SungLine> {
+    if l.sync_type == "UNSYNCED" {
+        return Vec::new();
+    }
+    let rows = rows(l, duration);
+    let ends = rows.iter().enumerate().map(|(n, r)| match rows.get(n + 1) {
+        Some(next) if next.from.saturating_sub(r.until) < BREATH => next.from,
+        _ => r.until,
+    });
+    let move_by = |ms: u64| ms.saturating_add_signed(-(offset as i64));
+    let line = |(r, until): (&Row, u64)| {
+        let words = l.lines[r.line?].words.split_whitespace().collect::<Vec<_>>().join(" ");
+        Some(SungLine { from: move_by(r.from), until: move_by(until), words })
+    };
+    rows.iter().zip(ends).filter_map(line).collect()
+}
+
+/// The lines of the song that plays, and what they were made of.
+#[cfg(windows)]
+#[derive(Default)]
+pub struct Sung {
+    page: Option<Arc<Page>>,
+    offset: i32,
+    lines: Arc<Vec<SungLine>>,
+}
+#[cfg(windows)]
+impl Desk {
+    /// What the island sings along. Asks for the lyrics of the song if they are not there yet.
+    pub fn sung_lines(&mut self) -> Arc<Vec<SungLine>> {
+        let wanted = self.extra.island && self.extra.island_pinned && !self.extra.no_island_lyrics;
+        let song = self.audio.now_playing.as_ref().filter(|t| wanted && t.uri.starts_with("spotify:track:"));
+        let Some((uri, duration)) = song.map(|t| (t.uri.clone(), t.duration_ms)) else {
+            self.v.sung = Default::default();
+            return Default::default();
+        };
+        let key = Route::Lyrics(uri);
+        self.ensure(&key);
+        let Some(page) = self.pages.get(&key).cloned() else {
+            self.v.sung = Default::default();
+            return Default::default();
+        };
+        let old = &self.v.sung;
+        let known = old.page.as_ref().is_some_and(|p| Arc::ptr_eq(p, &page)) && old.offset == self.extra.offset;
+        if !known {
+            let lines = match &*page {
+                Page::Lyrics(l) => sung_lines(l, duration, self.extra.offset),
+                _ => Vec::new(),
+            };
+            self.v.sung = Sung { page: Some(page), offset: self.extra.offset, lines: Arc::new(lines) }
+        }
+        self.v.sung.lines.clone()
+    }
+}
+
 impl Desk {
     /// The least time between two frames of them.
     pub fn light_gap(&self) -> Duration {
@@ -61,12 +129,11 @@ struct Stack {
     base: f32,
     /// First and last byte, where it goes, and the kana.
     ruby: Vec<(usize, usize, Vec2, Rc<TextLayout>)>,
-    /// In Latin letters, and translated.
-    below: Vec<Rc<TextLayout>>,
+    latin: Option<Rc<TextLayout>>,
     height: f32,
 }
 impl Stack {
-    fn new(ui: &mut Ui, words: &str, reading: Option<&LineReading>, said: Option<&str>, show: [bool; 2], style: &TextStyle) -> Self {
+    fn new(ui: &mut Ui, words: &str, reading: Option<&LineReading>, show: [bool; 2], style: &TextStyle) -> Self {
         let size = style.size;
         let kana = reading.map_or(&[][..], |r| if show[0] { &r.ruby } else { &[] });
         let main = ui.layout_text(words, &if kana.is_empty() { *style } else { style.leading(RUBY_LEADING) });
@@ -78,13 +145,12 @@ impl Stack {
             let (_, top, height) = main.caret(r.start);
             ruby.push((r.start, r.end, vec2((a + b - l.size.x) * 0.5, top + height * 0.5 - size * 0.46 - l.size.y), l))
         }
-        let quiet = TextStyle { size: (size * 0.52).max(12.), weight: Weight::Semibold, ..*style };
-        let latin = reading.map(|r| r.roman.as_str()).filter(|_| show[1]);
-        let below: Vec<_> = [latin, said].into_iter().flatten().filter(|s| !s.is_empty()).map(|s| ui.layout_text(s, &quiet)).collect();
+        let below = TextStyle { size: (size * 0.52).max(12.), weight: Weight::Semibold, ..*style };
+        let latin = reading.filter(|r| show[1] && !r.roman.is_empty()).map(|r| ui.layout_text(&r.roman, &below));
         // The last line has no kana below it that need room.
         let base = main.size.y.max(size) - if ruby.is_empty() { 0. } else { size * 0.24 };
-        let height = base + below.iter().map(|l| l.size.y).sum::<f32>();
-        Self { main, base, ruby, below, height }
+        let height = base + latin.as_ref().map_or(0., |l| l.size.y);
+        Self { main, base, ruby, latin, height }
     }
 }
 
@@ -113,111 +179,7 @@ fn chip(ui: &mut Ui, key: &str, a: Rect, label: &str, on: bool) -> bool {
     r.clicked()
 }
 
-/// A line for the island, and the time in the song when it is there.
-#[cfg(any(windows, test))]
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SungLine {
-    pub from: u64,
-    pub until: u64,
-    pub words: String,
-    /// Its translation, or nothing.
-    pub below: String,
-}
-/// Lines go on until the next one if that comes this soon.
-#[cfg(any(windows, test))]
-const BREATH: u64 = 2500;
-
-/// The lines with their times moved by `offset`. Lyrics without times have none.
-#[cfg(any(windows, test))]
-fn sung_lines(l: &lyrics::Lyrics, translated: Option<&[String]>, duration: u64, offset: i32) -> Vec<SungLine> {
-    if l.sync_type == "UNSYNCED" {
-        return Vec::new();
-    }
-    let rows = rows(l, duration);
-    let ends = rows.iter().enumerate().map(|(n, r)| match rows.get(n + 1) {
-        Some(next) if next.from.saturating_sub(r.until) < BREATH => next.from,
-        _ => r.until,
-    });
-    let move_by = |ms: u64| ms.saturating_add_signed(-(offset as i64));
-    let one_line = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
-    let line = |(r, until): (&Row, u64)| {
-        let i = r.line?;
-        let below = translated.and_then(|t| t.get(i)).map_or(String::new(), |s| one_line(s));
-        Some(SungLine { from: move_by(r.from), until: move_by(until), words: one_line(&l.lines[i].words), below })
-    };
-    rows.iter().zip(ends).filter_map(line).collect()
-}
-
-/// The lines of the song that plays, and what they were made of.
-#[cfg(windows)]
-#[derive(Default)]
-pub struct Sung {
-    page: Option<Arc<Page>>,
-    translated: Option<Arc<Vec<String>>>,
-    offset: i32,
-    lines: Arc<Vec<SungLine>>,
-}
-#[cfg(windows)]
 impl Desk {
-    /// What the island sings along. Asks for the lyrics of the song if they are not there yet.
-    pub fn sung_lines(&mut self) -> Arc<Vec<SungLine>> {
-        let wanted = self.extra.island && self.extra.island_pinned && !self.extra.no_island_lyrics;
-        let song = self.audio.now_playing.as_ref().filter(|t| wanted && t.uri.starts_with("spotify:track:"));
-        let Some((uri, duration)) = song.map(|t| (t.uri.clone(), t.duration_ms)) else {
-            self.v.sung = Default::default();
-            return Default::default();
-        };
-        let key = Route::Lyrics(uri.clone());
-        self.ensure(&key);
-        let Some(page) = self.pages.get(&key).cloned() else {
-            self.v.sung = Default::default();
-            return Default::default();
-        };
-        let translated = self.translation(&uri, &page);
-        let same = |a: &Option<Arc<Vec<String>>>, b: &Option<Arc<Vec<String>>>| a.as_ref().map(Arc::as_ptr) == b.as_ref().map(Arc::as_ptr);
-        let old = &self.v.sung;
-        let known = old.page.as_ref().is_some_and(|p| Arc::ptr_eq(p, &page)) && same(&old.translated, &translated) && old.offset == self.extra.offset;
-        if !known {
-            let lines = match &*page {
-                Page::Lyrics(l) => sung_lines(l, translated.as_ref().map(|t| t.as_slice()), duration, self.extra.offset),
-                _ => Vec::new(),
-            };
-            self.v.sung = Sung { page: Some(page), translated, offset: self.extra.offset, lines: Arc::new(lines) }
-        }
-        self.v.sung.lines.clone()
-    }
-}
-
-/// Lyrics are translated anew for another language.
-pub fn translation_key(uri: &str, tag: &str) -> String {
-    format!("{tag} {uri}")
-}
-
-impl Desk {
-    /// The lines of a song in the language of the interface, once they are there.
-    fn translation(&mut self, uri: &str, page: &Arc<Page>) -> Option<Arc<Vec<String>>> {
-        if !self.extra.lyric_translation {
-            return None;
-        }
-        let tag = i18n::current().tag();
-        let key = translation_key(uri, tag);
-        if let Some(found) = self.v.translations.get(&key) {
-            return found.clone();
-        }
-        if self.v.translations.len() >= 60 {
-            self.v.translations.clear()
-        }
-        self.v.translations.insert(key.clone(), None);
-        self.jobs.translation(key, page.clone(), tag);
-        None
-    }
-    pub fn toggle_translation(&mut self) {
-        self.extra.lyric_translation ^= true;
-        self.v.untranslated = false;
-        // Those that failed are asked for again.
-        self.v.translations.retain(|_, t| t.as_ref().is_none_or(|t| !t.is_empty()));
-        self.save()
-    }
     /// How the lines of a song are read, once that is worked out.
     fn readings(&mut self, uri: &str, l: &lyrics::Lyrics) -> Option<Arc<Vec<LineReading>>> {
         let (furigana, latin) = readings::wanted(l.lines.iter().map(|l| l.words.as_str()));
@@ -238,9 +200,7 @@ impl Desk {
     fn verse_foot(&mut self, ui: &mut Ui, a: Rect, l: &lyrics::Lyrics, flat: bool) {
         let provider = l.provider_display_name.as_deref().or(l.provider.as_deref()).unwrap_or(tr("Lyrics"));
         let (furigana, latin) = readings::wanted(l.lines.iter().map(|l| l.words.as_str()));
-        let was = self.extra.lyric_translation;
-        let mut translate = was;
-        let chips = [(furigana, tr("Furigana"), &mut self.extra.no_furigana, false), (latin, tr("Romanization"), &mut self.extra.lyric_latin, true), (true, tr("Translation"), &mut translate, true)];
+        let chips = [(furigana, tr("Furigana"), &mut self.extra.no_furigana, false), (latin, tr("Romanization"), &mut self.extra.lyric_latin, true)];
         let chips: Vec<_> = chips.into_iter().filter(|c| c.0).map(|c| (c.1, ui.ctx.measure(c.1, 12., Weight::Semibold).x + 20., c.2, c.3)).collect();
         let taken = chips.iter().map(|c| c.1 + 6.).sum::<f32>();
         let (size, color) = if flat { (13., Color::white(0.7)) } else { (12., MUTED) };
@@ -256,9 +216,7 @@ impl Desk {
             }
             x += w + 6.
         }
-        if translate != was {
-            self.toggle_translation()
-        } else if pressed {
+        if pressed {
             self.save()
         }
     }
@@ -301,7 +259,6 @@ impl Desk {
             return;
         };
         let found = self.readings(&song.uri, l);
-        let translated = self.translation(&song.uri, page.as_ref().unwrap());
         let show = [!self.extra.no_furigana, self.extra.lyric_latin];
         let synced = l.sync_type != "UNSYNCED";
         let playing = self.audio.is_playing();
@@ -346,7 +303,7 @@ impl Desk {
         let paper = card.map(|_| self.cover_color(Some((&song.art, song.color))).lerp(Color::WHITE, 0.72));
         let done = ui.in_rect(("verse", &song.uri, big, card.is_some()), b, |ui| {
             let now = clock(ui, pos, playing).saturating_add_signed(self.extra.offset as i64);
-            let source = (Arc::as_ptr(page.as_ref().unwrap()) as usize, found.as_ref().map_or(0, |r| Arc::as_ptr(r) as usize), translated.as_ref().map_or(0, |t| Arc::as_ptr(t) as usize));
+            let source = (Arc::as_ptr(page.as_ref().unwrap()) as usize, found.as_ref().map_or(0, |r| Arc::as_ptr(r) as usize));
             let metric = ui.make_id(("metric", wrap.to_bits(), size.to_bits(), source, show, song.duration_ms));
             // What moves is kept apart from that, so it goes on when the lines are laid out anew.
             let id = ui.make_id(("motion", source.0));
@@ -361,14 +318,13 @@ impl Desk {
             let pad = size * 0.78;
             let voice_gap = size * 0.24;
             let reading = |i: usize| found.as_ref().and_then(|r| r.get(i));
-            let said = |i: usize| translated.as_ref().and_then(|t| t.get(i)).map(String::as_str);
             // The rows and how high they are while they are shown.
             let laid: Rc<Vec<(Row, f32)>> = ui.ctx.try_get(metric).unwrap_or_else(|| {
                 let height = |r: &Row| match r.line {
                     Some(i) => {
-                        let mut h = Stack::new(ui, &l.lines[i].words, reading(i), said(i), show, &style).height;
+                        let mut h = Stack::new(ui, &l.lines[i].words, reading(i), show, &style).height;
                         for (j, _) in &r.also {
-                            h += voice_gap + Stack::new(ui, &l.lines[*j].words, reading(*j), said(*j), show, &small_style).height;
+                            h += voice_gap + Stack::new(ui, &l.lines[*j].words, reading(*j), show, &small_style).height;
                         }
                         h
                     }
@@ -486,8 +442,8 @@ impl Desk {
                     let mut voice_y = r.top() + pad * 0.5;
                     for (j, vwords, vstyle) in voices {
                         let text = &l.lines[j].words;
-                        let stack = Stack::new(ui, text, reading(j), said(j), show, vstyle);
-                        let Stack { main, base, ruby, below, height } = stack;
+                        let stack = Stack::new(ui, text, reading(j), show, vstyle);
+                        let Stack { main, base, ruby, latin, height } = stack;
                         let vr = rect(r.left(), voice_y, r.width(), height);
                         voice_y += height + voice_gap;
                         let (pressed, h) = if card == Some(false) {
@@ -554,10 +510,8 @@ impl Desk {
                                 ui.painter().text_scaled(at + *to, kana, bright, scale, origin)
                             }
                         }
-                        let mut y = at.y + base;
-                        for l in &below {
-                            ui.painter().text_scaled(vec2(left(l), y), l, dim.lerp(WHITE, lit).fade(0.72), scale, origin);
-                            y += l.size.y
+                        if let Some(l) = &latin {
+                            ui.painter().text_scaled(vec2(left(l), at.y + base), l, dim.lerp(WHITE, lit).fade(0.72), scale, origin)
                         }
                     }
                 }
@@ -580,19 +534,18 @@ impl Desk {
 }
 
 #[test]
-fn the_island_gets_lines_with_their_time_and_translation() {
+fn the_island_gets_lines_with_their_time() {
     let line = |start_ms, words: &str| lyrics::LyricLine { start_ms, words: words.into(), ..Default::default() };
     let mut l = lyrics::Lyrics { sync_type: "LINE_SYNCED".into(), lines: vec![line(1000, "One  line"), line(4000, "Two"), line(8000, "♪"), line(30_000, "Three")], ..Default::default() };
-    let translated = ["Bir satır".to_owned(), String::new(), String::new(), "Üç".to_owned()];
-    let found = sung_lines(&l, Some(&translated), 40_000, 0);
-    let short: Vec<_> = found.iter().map(|s| (s.from, s.words.as_str(), s.below.as_str())).collect();
-    assert_eq!(short, [(1000, "One line", "Bir satır"), (4000, "Two", ""), (30_000, "Three", "Üç")]);
+    let found = sung_lines(&l, 40_000, 0);
+    let short: Vec<_> = found.iter().map(|s| (s.from, s.words.as_str())).collect();
+    assert_eq!(short, [(1000, "One line"), (4000, "Two"), (30_000, "Three")]);
     assert_eq!(found[0].until, 4000);
     assert!(found[1].until < 30_000, "the solo has no line");
     // As in the window, an offset brings them earlier.
-    assert_eq!(sung_lines(&l, None, 40_000, 300)[1].from, 3700);
+    assert_eq!(sung_lines(&l, 40_000, 300)[1].from, 3700);
     l.sync_type = "UNSYNCED".into();
-    assert!(sung_lines(&l, None, 40_000, 0).is_empty());
+    assert!(sung_lines(&l, 40_000, 0).is_empty());
 }
 
 #[test]
