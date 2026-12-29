@@ -24,6 +24,15 @@ use windows::{
 const W: i32 = 408;
 const H: i32 = 218;
 const CARD_SCALE: f32 = 0.5;
+pub const SIZES: [u16; 4] = [100, 110, 125, 150];
+
+pub fn size_index(saved: Option<u16>) -> usize {
+    SIZES.iter().position(|&size| Some(size) == saved).unwrap_or(0)
+}
+
+fn card_scale(dpi: u32, size: usize) -> f32 {
+    (dpi as f32 / 96.).clamp(1., 3.) * CARD_SCALE * SIZES[size] as f32 / 100.
+}
 const BAR_LEFT: f32 = 98.;
 const BAR_WIDTH: f32 = 212.;
 fn over_bar(x: f32, y: f32) -> bool {
@@ -36,6 +45,7 @@ struct State {
     missing: Option<Instant>,
     generation: u64,
     enabled: bool,
+    size: usize,
     pinned: bool,
     playing: bool,
     position: u64,
@@ -48,6 +58,7 @@ struct Song {
     duration: u64,
     art: Option<String>,
     reduce: bool,
+    size: usize,
     pinned: bool,
     generation: u64,
 }
@@ -83,7 +94,9 @@ pub fn sync(d: &Desk) {
         s.playing = playing;
     }
     let pinned = d.extra.island_pinned;
-    if s.pinned != pinned {
+    let size = size_index(d.extra.island_size);
+    if s.pinned != pinned || s.size != size {
+        s.size = size;
         s.pinned = pinned;
         s.changes = None;
         s.enabled = false;
@@ -105,6 +118,7 @@ pub fn sync(d: &Desk) {
         },
         art: t.art.pick(300),
         reduce: d.extra.reduce,
+        size,
         pinned,
         generation: s.generation,
     };
@@ -237,7 +251,7 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
             return;
         }
         let area = info.rcWork;
-        let scale = (GetDpiForWindow(front) as f32 / 96.).clamp(1., 3.) * CARD_SCALE;
+        let scale = card_scale(GetDpiForWindow(front), song.size);
         let Some(mut canvas) = Canvas::new(scale) else {
             return;
         };
@@ -834,6 +848,16 @@ impl Canvas {
 }
 
 #[test]
+fn size_preserves_previous_default_and_respects_dpi() {
+    assert_eq!(card_scale(96, size_index(None)), CARD_SCALE);
+    assert_eq!(size_index(Some(999)), 0);
+    for (i, percent) in SIZES.into_iter().enumerate() {
+        assert_eq!(size_index(Some(percent)), i);
+        assert_eq!(card_scale(192, i), percent as f32 / 100.);
+    }
+}
+
+#[test]
 fn playback_targets() {
     assert_eq!(button(116, 170), Some(Command::Previous));
     assert_eq!(button(204, 170), Some(Command::Toggle));
@@ -855,6 +879,7 @@ fn render_card() {
         duration: 173000,
         art: None,
         reduce: false,
+        size: 0,
         pinned: false,
         generation: 0,
     };
@@ -913,7 +938,7 @@ fn render_card() {
             .unwrap();
         }
     }
-    for scale in [0.5, 0.625, 0.75, 0.875, 1., 1.25, 1.5] {
+    for scale in [0.5, 0.55, 0.625, 0.6875, 0.75, 0.78125, 0.875, 0.9375, 1., 1.25, 1.5, 2.25] {
         let mut canvas = Canvas::new(scale).unwrap();
         for k in [0., 0.5, 0.8, 1.] {
             canvas.expansion = k;

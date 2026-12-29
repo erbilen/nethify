@@ -1,8 +1,7 @@
-# Nethify 1.0.9
+# Nethify 1.0.10
 
 ## What’s new
 
-- Choose Temporary or Always on in Appearance. Hover over the compact Dynamic Island to expand it, then click or drag the timeline to seek.
-- The smaller player stays open when you skip tracks. It hides in games and unsupported apps.
-- The update window and its button now reflect the background behind them across themes.
-- Build details are still available through Copy debug info in About.
+- Choose 100%, 110%, 125% or 150% for Dynamic Island in Appearance.
+- Profiles show who follows you and offer Follow back when you don't follow them yet.
+- The profile menu now stays clear of longer follow buttons.

@@ -1458,6 +1458,30 @@ impl Desk {
         }
         self.paging(ui, r.next_offset, 50)
     }
+    // Match Spotify identities only. A missing or private list is not evidence of a follow.
+    fn follows_me(&mut self, p: &UserProfileView) -> bool {
+        if p.is_current_user || p.username.is_empty() { return false; }
+        let me = match self.pages.get(&Route::Profile).map(AsRef::as_ref) {
+            Some(Page::Profile(me)) if !me.username.is_empty() => &me.username,
+            _ => &self.jobs.user,
+        };
+        if me.is_empty() || me == &p.username { return false; }
+        let mine = format!("spotify:user:{me}");
+        if p.following_list.iter().any(|c| c.uri == mine) { return true; }
+        let theirs = format!("spotify:user:{}", p.username);
+        let people = Route::People(me.clone(), PeopleList::Followers);
+        if let Some(Page::Cards(list)) = self.pages.get(&people).map(AsRef::as_ref) {
+            return list.cards.iter().any(|c| c.uri == theirs);
+        }
+        if let Some(Page::User(own)) = self.pages.get(&Route::User(mine)).map(AsRef::as_ref) {
+            if !own.followers_list.is_empty() {
+                return own.followers_list.iter().any(|c| c.uri == theirs);
+            }
+        }
+        self.ensure(&people);
+        false
+    }
+
     fn user(&mut self, ui: &mut Ui, route: &Route, p: &UserProfileView) {
         if p.is_current_user {
             let key = format!("spotify:local-banner:{}", p.username);
@@ -1482,8 +1506,16 @@ impl Desk {
                 self.choose_playlist_cover(ui.ctx, &key);
             }
         }
+        let follows = self.follows_me(p);
+        let (status, back) = match i18n::current() {
+            i18n::Language::Turkish => ("Seni takip ediyor", "Geri takip et"),
+            i18n::Language::Russian => ("Читает вас", "Подписаться в ответ"),
+            _ => ("Follows you", "Follow back"),
+        };
+        let status = if follows { status } else { "" };
+        let label = if p.is_following { tr("Following|done") } else if follows { back } else { tr("Follow") };
         if css::spotify() {
-            return self.spotify_user(ui, route, p);
+            return self.spotify_user(ui, route, p, status, label);
         }
         ui.spacing = 0.;
         let name = [&p.display_name, &p.username].into_iter().find(|n| !n.is_empty()).map_or(tr("Listener"), String::as_str);
@@ -1491,8 +1523,8 @@ impl Desk {
         let w = b.width();
         let lists = p.total_public_playlists.max(p.public_playlists.len() as u64);
         let lists = i18n::tn("{count} Public Playlist", "{count} Public Playlists", lists);
-        let about = [&lists, &p.pronouns, &p.location].into_iter()
-            .map(String::as_str).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+        let about = [status, &lists, &p.pronouns, &p.location].into_iter()
+            .filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" • ");
         self.profile_people(ui, route, p, sub(b, 0., line, w, 20.), 14.);
         text_snug(ui, sub(b, 0., line + 20., w, 20.), &about, 14., Weight::Regular, MUTED);
         let uname = if !p.username.is_empty() {
@@ -1500,14 +1532,19 @@ impl Desk {
         } else {
             route.uri().strip_prefix("spotify:user:").unwrap_or(route.uri()).to_string()
         };
+        let mut actions = sub(b, 0., z - 40., w, 36.);
         let mut x = 0.;
         if !p.is_current_user {
-            x = 138.;
             self.know_person(&uname);
             let on = p.is_following;
-            let label = if on { tr("Following|done") } else { tr("Follow") };
             let size = button_width(ui, label, 14., 51., 126.);
-            if pill(ui, "follow", sub(b, 0., z - 40., size, 36.), label, Some(if on { Icon::Check } else { Icon::Plus }), false) {
+            if size + 12. + 36. > w {
+                ui.space(10.);
+                actions = row(ui, 36.);
+            }
+            let size = size.min((actions.width() - 48.).max(0.));
+            x = size + 12.;
+            if pill(ui, "follow", sub(actions, 0., 0., size, 36.), label, Some(if on { Icon::Check } else { Icon::Plus }), false) {
                 let uri = match route {
                     Route::User(u) if p.uri.is_empty() => u.clone(),
                     _ => p.uri.clone(),
@@ -1515,7 +1552,7 @@ impl Desk {
                 self.change(ui.ctx, Change::Follow(uri, !on))
             }
         }
-        let more = sub(b, x, z - 40., 36., 36.);
+        let more = sub(actions, x, 0., 36., 36.);
         let open = if css::apple() {
             apple::round(ui, "profile-more", more.center(), 36., Icon::Ellipsis, tr("More options"), false)
         } else {
@@ -1592,7 +1629,7 @@ impl Desk {
         }
     }
 
-    fn spotify_user(&mut self, ui: &mut Ui, route: &Route, p: &UserProfileView) {
+    fn spotify_user(&mut self, ui: &mut Ui, route: &Route, p: &UserProfileView, status: &str, label: &str) {
         ui.spacing = 0.;
         ui.space(6.);
         let name = [&p.display_name, &p.username].into_iter().find(|n| !n.is_empty()).map_or(tr("Listener"), String::as_str);
@@ -1603,6 +1640,7 @@ impl Desk {
             [i18n::tn("{count} Public Playlist", "{count} Public Playlists", lists), about]
                 .into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" • ")
         } else { about };
+        let about = [status, &about].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" • ");
         let seal = p.is_verified.then_some(profile_badge as spotify::Badge);
         let b = self.poster(ui, (&p.image, true, Icon::User), tr("Profile"), name, seal, if about.is_empty() { 30. } else { 46. });
         let (w, bottom) = (b.width(), b.bottom());
@@ -1644,7 +1682,12 @@ impl Desk {
         } else {
             self.know_person(&uname);
             let on = p.is_following;
-            let (size, pressed) = follow_button(ui, "follow", vec2(bar.left(), bar.center().y), false, on);
+            let (size, pressed) = if !on && !status.is_empty() {
+                let size = (ui.ctx.measure(label, 14., Weight::Bold).x + 34.).min(bar.width() - 50.);
+                (size, outline(ui, "follow", sub(bar, 0., 5., size, 34.), label))
+            } else {
+                follow_button(ui, "follow", vec2(bar.left(), bar.center().y), false, on)
+            };
             if pressed {
                 let uri = match route {
                     Route::User(u) if p.uri.is_empty() => u.clone(),

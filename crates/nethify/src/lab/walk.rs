@@ -5890,6 +5890,27 @@ async fn spotify_library_header() {
 }
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs NETHIFY_FIXTURE and a GPU"]
+async fn profile_follow_back_and_spacing() {
+    let mut w = Walk::new((1100, 760)).await;
+    w.app.0.set_skin(&mut w.host.ctx, Skin::Apple);
+    i18n::set(i18n::Language::Turkish);
+    w.go(Route::User("spotify:user:mira".into())).await;
+    let route = Route::User("spotify:user:ada".into());
+    w.go(route.clone()).await;
+    let Some(Page::User(mut profile)) = w.desk().pages.get(&route).map(|p| (**p).clone()) else { panic!("missing profile") };
+    for (followed, label) in [(false, "Geri takip et"), (true, "Takip ediliyor")] {
+        profile.is_following = followed;
+        w.desk().pages.insert(route.clone(), Arc::new(Page::User(profile.clone())));
+        w.wait().await;
+        w.save(if followed { "mutual" } else { "follow-back" });
+        let button = w.node(label).expect(label).rect;
+        assert!(w.host.ctx.access_nodes().iter().any(|n| n.label == tr("More options")
+            && (n.rect.center().y - button.center().y).abs() < 2. && n.rect.left() >= button.right() + 8.));
+    }
+    i18n::set(i18n::Language::English);
+}
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs NETHIFY_FIXTURE and a GPU"]
 async fn profile_and_people_navigation() {
     for skin in [Skin::Glass, Skin::Apple, Skin::Spotify] {
         let mut w = Walk::new(NORMAL).await;

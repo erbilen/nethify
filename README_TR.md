@@ -32,6 +32,8 @@ Uzantı yalnızca tarayıcıda açılan Spotify kullanıcı profillerini yönlen
 
 ## Müzik ve listeler
 
+- **Görünüm → Dynamic Island boyutu** ile hem küçük kapsülü hem açık kartı büyütebilirsin. %100 önceki boyutu korur. Biraz büyütmek için %110 seç.
+
 - **Görünüm → Ambilight** ile pencerenin kenarlarını çalan şarkının kapak rengiyle aydınlat. Hareketi azalt seçeneği açıkken renk beklemeden değişir.
 - **Görünüm → Dynamic Island** altında **Geçici** veya **Sürekli** modunu seç. Geçici kart şarkı değişince açılır. Sürekli modda küçük kapsülün üzerine gelerek kartı genişlet. İlerleme çubuğuna tıklayarak veya sürükleyerek şarkıda istediğin yere geç. İki mod da yalnızca masaüstünde, Nethify’da ve Chrome, Discord, VS Code gibi desteklenen uygulamalarda görünür. Windows bildirimleri engellediğinde kart gizlenir.
 - Kendi profilinde **Profil banner’ı seç** ile bu cihazda kullanılacak bir görsel ekle. Geniş bir görsel (yaklaşık 4:1) seç. Nethify görseli ortadan kırpar ve Spotify’a yüklemez.

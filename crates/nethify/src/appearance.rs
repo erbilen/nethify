@@ -274,6 +274,17 @@ impl Desk {
                     self.save()
                 }
             }
+            let turkish = i18n::current() == i18n::Language::Turkish;
+            let size_label = if turkish { "Dynamic Island boyutu" } else { "Dynamic Island size" };
+            let sizes = island::SIZES.map(|n| if turkish { format!("%{n}") } else { format!("{n}%") });
+            let labels = sizes.each_ref().map(String::as_str);
+            if let Some(b) = self.setting_of(ui, size_label, &labels) {
+                let mut selected = island::size_index(self.extra.island_size);
+                if ui.in_rect("island-size", b, |ui| ui.add(Segmented::new(&mut selected, &labels).width(b.width()))).changed() {
+                    self.extra.island_size = Some(island::SIZES[selected]);
+                    self.save()
+                }
+            }
             self.say(ui, match i18n::current() {
                 i18n::Language::Turkish => "Sürekli modda küçük kartın üzerine gelerek oynatıcıyı aç. Her iki mod da oyunlarda ve tanınmayan uygulamalarda gizlenir.",
                 _ => "In Always on mode, hover over the compact card to show controls. Both modes hide in games and unknown apps.",
