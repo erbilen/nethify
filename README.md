@@ -1,34 +1,82 @@
-<p align="center"><img src="assets/nethify_logo_512.png" width="96" alt="Nethify"></p>
+<p align="center"><img src="assets/nethify_logo_512.png" width="112" alt="Nethify"></p>
+<h1 align="center">Nethify</h1>
+<p align="center">A fast Spotify client for Windows, written in Rust, with its own player.</p>
+<p align="center">
+  <a href="https://github.com/erbilen/nethify/releases/latest"><b>Download for Windows x64</b></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#build-it-yourself">Build</a> ·
+  <a href="README_TR.md">Türkçe</a>
+</p>
 
-# Nethify
+<img src="docs/screenshots/sanatci.jpg" alt="Yeat's artist page in Nethify">
 
-[English](README.md) · [Türkçe](README_TR.md)
+## Live wallpaper
 
-Nethify is a Windows Spotify client written in Rust. It includes its own player and the Apple Music theme.
+The cover and the lyrics of the song move behind your desktop icons at 60 frames per second. Turn it on in **Themes → Appearance → Live wallpaper**.
 
-[Download for Windows x64](https://github.com/erbilen/nethify/releases/latest) · Choose **Setup** or **Kurulum** to install, or the standalone EXE for portable use.
+<a href="docs/screenshots/duvar-kagidi.mp4"><img src="docs/screenshots/duvar-kagidi.webp" width="100%" alt="Live wallpaper with the cover and lyrics of Diseasë"></a>
 
-![Home in Nethify](docs/screenshots/ana-sayfa.jpg)
+<p align="center"><a href="docs/screenshots/duvar-kagidi.mp4"><b>▶ Watch with sound</b></a></p>
 
-![Yeat artist page](docs/screenshots/sanatci.jpg)
+## Lyrics in full screen
 
-To share activity under the Nethify name, set `NETHIFY_DISCORD_CLIENT_ID` to your Nethify Discord application ID at build time or runtime. Spotify integration uses its own activity settings.
+Lyrics fill word by word as they are sung. Press <kbd>L</kbd> for the panel and <kbd>F11</kbd> for the full screen.
 
-## Listening and playlists
+<img src="docs/screenshots/sozler.jpg" alt="Lyrics in full screen">
 
-- Open a playlist menu in your library and choose the playlist mixer. Pick at least two lists. The three shares have weights of 1, 2 and 4. The queue holds up to 500 unique tracks.
-- In settings, choose which Windows apps should lower the music volume. The volume returns when they go quiet.
-- In your own playlists, clear the search field, select custom order and drag one or more tracks.
-- Check **Added by** on shared playlists. In narrow windows, click the member icon.
-- Choose from six app icons in Appearance.
+## Themes
 
-![Themes](docs/screenshots/temalar.jpg)
+Three looks: **Spotify**, **Liquid Glass** and **Apple Music**. Add one of 15 color themes or make your own, or let the window take its colors from the music.
 
-## Updates and local builds
+<img src="docs/screenshots/temalar.jpg" alt="Gallery of themes">
 
-After sign-in, Windows checks [GitHub Releases](https://github.com/erbilen/nethify/releases) at startup and every 15 minutes. A required update downloads automatically. Select **Update & Restart** to apply it after SHA-256 verification. If the check fails, you can keep listening. Settings are shared with existing installations in `%LOCALAPPDATA%\nethify`.
+## Your library
 
-![Required update and Apple Music profile badge (preview)](docs/screenshots/required-update.png)
+| Home | Playlist |
+| --- | --- |
+| <img src="docs/screenshots/ana-sayfa.jpg" alt="Home"> | <img src="docs/screenshots/calma-listesi.jpg" alt="A playlist"> |
+
+## Features
+
+**Sound**
+- Streams in Ogg Vorbis and lossless FLAC, up to 24-bit/44.1 kHz if your account has it. Plays local files too.
+- Equalizer with 6 or 12 bands, 22 presets and effects such as Lo-Fi, Reverb and Underwater.
+- Change the key and the tempo of one song or of all songs.
+- Lower the music while chosen apps play sound (Windows).
+
+**Playlists**
+- **Mix** lets the songs of a playlist flow into each other on the beat.
+- The playlist mixer joins two or more lists into a queue of up to 500 different songs.
+- Drag songs into your own order, and see who added what on shared lists.
+
+**On your desktop**
+- Ambient screen: the clock, the cover and the lyrics when the computer is idle.
+- Dynamic Island: a small card at the top of the screen when the song changes, in five styles, with a pixel cat or dog if you like.
+- Ambilight: the edges of the window glow in the colors of the cover.
+- Mini player, six app icons and shortcuts that work in other windows.
+
+**More**
+- Spotify Connect (beta), to move playback between your devices.
+- Spotify DJ for Premium accounts that have it.
+- Discord status, as Nethify or as Spotify.
+- Game profiles: a playlist, a volume and an equalizer that start with your game (Windows).
+- OBS overlay: add the address from **Settings** as a Browser source.
+- 39 languages.
+
+## Install
+
+Get the [latest release](https://github.com/erbilen/nethify/releases/latest). Choose the **Setup** file to install, or the other EXE for portable use. Then sign in with your Spotify account.
+
+Nethify looks for [new releases](https://github.com/erbilen/nethify/releases) at startup and every 15 minutes. It downloads a required update by itself and checks its SHA-256. Press **Update & Restart** to apply it. If the check fails, you can keep listening. Settings are in `%LOCALAPPDATA%\nethify`.
+
+<details>
+<summary><b>Open Spotify profile links in Nethify</b></summary>
+
+Paste a profile link into the search field, or use a `nethify://user/…` link from a profile's menu. To send `open.spotify.com/user/…` links from your browser to Nethify, load the [Nethify Profile Links extension](browser/profile-links): open `chrome://extensions` or `edge://extensions`, turn on developer mode, choose **Load unpacked** and pick the folder `browser/profile-links`.
+
+</details>
+
+## Build it yourself
 
 Use stable Rust with the MSVC toolchain and Visual Studio C++ Build Tools.
 
@@ -38,6 +86,12 @@ cargo build --release --locked -p nethify
 ./scripts/package-windows.ps1
 ```
 
-The portable and setup files are in `dist/windows`. Each successful push build on `ana` publishes a new Windows release. See the [workflow](.github/workflows/release.yml).
+The portable and setup files are in `dist/windows`. For a Discord status under the name Nethify, set `NETHIFY_DISCORD_CLIENT_ID` to the ID of your Discord application at build time or runtime. Each successful push to `ana` publishes a new Windows release, see the [workflow](.github/workflows/release.yml).
 
-[MIT license](LICENSE) · [Third-party playback resources, CC BY-NC-SA 4.0](crates/nethify-core/src/playplay/data/NOTICE.md) · [Reading data](crates/nethify-core/src/readings/data/NOTICE.md)
+See [CONTRIBUTING.md](CONTRIBUTING.md) to help, and [themes/AGENTS.md](themes/AGENTS.md) to make a theme.
+
+## License
+
+[MIT](LICENSE) · [Third-party playback resources, CC BY-NC-SA 4.0](crates/nethify-core/src/playplay/data/NOTICE.md) · [Reading data](crates/nethify-core/src/readings/data/NOTICE.md)
+
+Nethify is not made or endorsed by Spotify. The music, covers and lyrics in the pictures and videos belong to their owners.
