@@ -256,6 +256,14 @@ mod tests {
         draw(Pet::Cat, Coat { breed: 90, fur: 90 }, Mood::Dances, 1., false, true);
     }
     #[test]
+    fn nobody_comes_unasked() {
+        // Neither on a new install nor with the settings of an older version, even with the island on.
+        assert_eq!(crate::model::Extras::default().pets, Pets::None);
+        let old: crate::model::Extras = serde_json::from_str(r#"{"island":true,"island_pinned":true}"#).unwrap();
+        assert!(old.island && old.pets == Pets::None);
+        assert_eq!(old.pets.sides(), [None, None])
+    }
+    #[test]
     fn they_dance_wait_and_fall_asleep() {
         assert_eq!(mood(true, 0., false), Mood::Dances);
         assert_eq!((mood(false, 3., false), mood(false, 60., false)), (Mood::Waits, Mood::Sleeps));
