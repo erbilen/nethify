@@ -462,6 +462,11 @@ fn build(r: &Route) -> Option<Page> {
         Route::Library(_) => Some(Page::Library(LibraryV3 { items: library().items.into_iter().filter(|i| i.kind == LibraryKind::Playlist).collect(), total_count: 4 })),
         Route::Item(u, _) => item(u),
         Route::Cards(_) => None,
+        Route::People(_, kind) => Some(Page::Cards(CardPage {
+            title: kind.title().into(),
+            cards: vec![card("spotify:user:ben".into(), EntityKind::Other, "Ben", "Profile", "lime")],
+            ..Default::default()
+        })),
         Route::Genre(u) => Some(Page::Genre(genre(u))),
         Route::Author(_) => {
             let books = vec![show_card("book", "The Lighthouse Inventory", "Read by Tom Ashe")];
@@ -483,8 +488,11 @@ fn build(r: &Route) -> Option<Page> {
         Route::Lyrics(u) => Some(words(u)),
         Route::User(u) => Some(Page::User(UserProfileView {
             uri: u.clone(),
-            username: "loop".into(),
-            display_name: "Loop Collective".into(),
+            username: u.trim_start_matches("spotify:user:").into(),
+            display_name: if u == "spotify:user:mira" { "Mira" } else { "Loop Collective" }.into(),
+            is_current_user: u == "spotify:user:mira",
+            followers_list: vec![card("spotify:user:ada".into(), EntityKind::Other, "Ada", "Profile", "water")],
+            // The following list is deliberately fetched on click in the UI walk.
             image: art("lime"),
             followers: 1_204,
             following: 38,

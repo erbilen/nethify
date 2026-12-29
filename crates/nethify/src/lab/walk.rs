@@ -5479,6 +5479,8 @@ async fn the_library_resizes() {
     assert!(w.find("Library width").is_none());
     w.click("Profile and settings");
     w.wait().await;
+    w.click("Settings");
+    w.wait().await;
     assert_eq!(w.desk().route, Route::Settings);
     w.save("67-narrow-tile");
     w.click("Back");
@@ -5888,6 +5890,54 @@ async fn spotify_library_header() {
 }
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs NETHIFY_FIXTURE and a GPU"]
+async fn profile_and_people_navigation() {
+    for skin in [Skin::Glass, Skin::Apple, Skin::Spotify] {
+        let mut w = Walk::new(NORMAL).await;
+        w.app.0.set_skin(&mut w.host.ctx, skin);
+        w.wait().await;
+        w.click("Profile and settings");
+        w.wait().await;
+        w.click("Profile");
+        w.wait().await;
+        let own = Route::User("spotify:user:mira".into());
+        assert_eq!(w.desk().route, own);
+        for (label, user) in [
+            (i18n::tn("{count} Follower", "{count} Followers", 1204), "ada"),
+            (i18n::tn("{count} Following|one", "{count} Following", 38), "ben"),
+        ] {
+            w.click(&label);
+            w.wait().await;
+            let desk = w.desk_ref();
+            let kind = if user == "ada" { PeopleList::Followers } else { PeopleList::Following };
+            assert_eq!(desk.route, Route::People("mira".into(), kind));
+            let Some(Page::Cards(list)) = desk.pages.get(&desk.route).map(AsRef::as_ref) else {
+                panic!("expected people list for {label}");
+            };
+            let uri = format!("spotify:user:{user}");
+            assert_eq!(list.cards[0].uri, uri);
+            let name = list.cards[0].title.clone();
+            w.click(&name);
+            w.wait().await;
+            assert_eq!(w.desk().route, Route::User(uri));
+            w.desk().history_back();
+            w.wait().await;
+            w.desk().history_back();
+            w.wait().await;
+            assert_eq!(w.desk().route, own);
+        }
+        w.click("Profile and settings");
+        w.wait().await;
+        w.click("Settings");
+        w.wait().await;
+        assert_eq!(w.desk().route, Route::Settings);
+        w.click("Profile");
+        w.wait().await;
+        assert_eq!(w.desk().route, own);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs NETHIFY_FIXTURE and a GPU"]
 async fn profile_header_covers_the_page() {
     let mut w = Walk::playing(NORMAL).await;
     w.app.0.set_skin(&mut w.host.ctx, Skin::Spotify);
@@ -6279,6 +6329,8 @@ async fn settings_and_the_title_bar() {
         w.wait().await;
         w.save(&format!("9e-settings-{tag}-lyrics"));
         w.click("Profile and settings");
+        w.wait().await;
+        w.click("Settings");
         w.frames(2);
         if skin != Skin::Apple {
             // There the settings are a page like the others.

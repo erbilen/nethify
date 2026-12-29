@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Nethify Profile Links",
+  "version": "1.0.0",
+  "description": "Open Spotify user profile links in the installed Nethify player.",
+  "permissions": ["declarativeNetRequestWithHostAccess"],
+  "host_permissions": ["https://open.spotify.com/*"],
+  "background": { "service_worker": "register.js" },
+  "web_accessible_resources": [
+    { "resources": ["profile.html"], "matches": ["<all_urls>"] }
+  ]
+}

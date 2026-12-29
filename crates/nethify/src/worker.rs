@@ -313,22 +313,28 @@ impl Jobs {
                 _ => Page::List(load_playlist_for(&sp, api, u, user).await?),
             },
             Route::User(u) => {
-                let (profile, follow) = tokio::join!(
-                    load_user_profile(&sp, u),
-                    actions::is_following_users(api, std::slice::from_ref(u))
-                );
-                let mut profile = profile?;
-                if let Ok(f) = follow {
+                let mut profile = load_user_profile(&sp, u).await?;
+                profile.is_current_user |= user == Some(profile.username.as_str());
+                // Optional account details must not hold up a working profile.
+                let extra = Duration::from_secs(4);
+                if profile.is_current_user {
+                    if let Ok(Ok(top)) = tokio::time::timeout(extra, load_user_top_artists(&pf, 10)).await {
+                        profile.top_artists = top;
+                    }
+                } else if let Ok(Ok(f)) = tokio::time::timeout(extra, actions::is_following_users(api, std::slice::from_ref(u))).await {
                     if let Some((_, on)) = f.first() {
                         profile.is_following = *on;
                     }
                 }
-                if profile.is_current_user {
-                    if let Ok(top) = load_user_top_artists(&pf, 10).await {
-                        profile.top_artists = top;
-                    }
-                }
                 Page::User(profile)
+            }
+            Route::People(username, list) => {
+                let bytes = match list {
+                    PeopleList::Followers => sp.profile_followers_proto(username).await?,
+                    PeopleList::Following => sp.profile_following_proto(username).await?,
+                };
+                let cards = try_parse_profile_people(&bytes)?;
+                Page::Cards(CardPage { title: list.title().into(), cards, ..Default::default() })
             }
             Route::Recents(n) => Page::Recent(load_recents(&pf, *n, 50).await?),
             Route::Profile | Route::Settings => Page::Profile(actions::load_profile(api).await?),

@@ -20,6 +20,7 @@ pub enum Route {
     Profile,
     Lyrics(String),
     User(String),
+    People(String, PeopleList),
     /// A grid of cards opened from a shelf's "Show all" button.
     Cards(String),
     /// All records of this artist with their songs.
@@ -35,6 +36,22 @@ pub enum Route {
 }
 /// Stands for the new releases of followed artists, in the place of a category of Home.
 pub const WHATS_NEW: &str = "whats-new";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PeopleList {
+    Followers,
+    Following,
+}
+
+impl PeopleList {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Followers => tr("Followers"),
+            Self::Following => tr("Following"),
+        }
+    }
+}
+
 impl Route {
     pub fn home() -> Self {
         Self::Home(String::new())
@@ -51,7 +68,7 @@ impl Route {
     }
     pub fn uri(&self) -> &str {
         match self {
-            Self::Item(u, _) | Self::Library(u) | Self::Genre(u) => u,
+            Self::Item(u, _) | Self::Library(u) | Self::Genre(u) | Self::User(u) => u,
             Self::Files => LOCAL,
             _ => "",
         }
@@ -79,6 +96,9 @@ impl Route {
     pub fn link(raw: &str) -> Option<Self> {
         const KINDS: [&str; 14] = ["author", "track", "playlist", "artist", "album", "episode", "show", "collection", "audiobook", "chapter", "user", "genre", "page", "section"];
         let raw = raw.trim();
+        if raw.starts_with("nethify://") {
+            return profile_links::parse(raw);
+        }
         let uri = if let Some(link) = raw.strip_prefix("https://open.spotify.com/") {
             // A language or the word "embed" may come first.
             let parts: Vec<&str> = link.split(['?', '#']).next()?.trim_matches('/').split('/').collect();
@@ -138,7 +158,9 @@ fn person(id: &str) -> Option<String> {
         });
     }
     let name = String::from_utf8(out).ok()?;
-    (!name.is_empty() && !name.contains(|c: char| c.is_control() || c.is_whitespace() || "/:?#%".contains(c))).then_some(name)
+    (!matches!(name.as_str(), "" | "." | "..")
+        && !name.contains(|c: char| c.is_control() || c.is_whitespace() || "/:?#%\\".contains(c)))
+        .then_some(name)
 }
 
 #[derive(Clone)]

@@ -21,6 +21,7 @@ fn signed_out_app(host: &mut Headless) -> Nethify {
         rx: mpsc::channel().1,
         task: None,
         desk: None,
+        profiles: Default::default(),
         glow: Some(glow(&mut host.ctx)),
         login_since: None,
         proxy: None,

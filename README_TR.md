@@ -14,6 +14,22 @@ Nethify, Rust ile yazılmış bir Windows Spotify istemcisidir. Kendi oynatıcı
 
 Discord’da Nethify adıyla etkinlik paylaşmak için Nethify Discord uygulamasının ID değerini derleme veya çalışma ortamında `NETHIFY_DISCORD_CLIENT_ID` olarak ayarla. Spotify bağlantısı kendi etkinlik ayarlarını kullanır.
 
+## Profil ve takip listeleri
+
+Profil resmine tıkla ve **Profil** seçeneğini aç. Ayarlar’daki hesap kartı da aynı sayfaya gider. Profil başlığındaki takipçi veya takip edilen sayısına tıklayıp listeyi açabilir, listedeki kişilerin profillerine gidebilirsin. Spotify’ın gizlediği profiller ve listeler gösterilemez.
+
+Profilin üç nokta menüsünde **Profil bağlantısını kopyala** herkese açık Spotify adresini, **Profil bağlantısını kopyala (Nethify)** ise doğrudan uygulamayı açan `nethify://user/…` adresini kopyalar. İkisini de Nethify’ın arama kutusuna yapıştırabilirsin. Windows’ta bağlantı kaydı için bu özelliği içeren kurulum sürümünü kullan ve güncellemeden sonra bir kez çalıştır. Taşınabilir EXE tek başına bağlantı kaydı oluşturmaz.
+
+### Discord’dan gelen web bağlantıları
+
+Discord varsayılan tarayıcına bir `https://open.spotify.com/user/…` adresi gönderiyorsa isteğe bağlı [Nethify Profile Links uzantısını](browser/profile-links) kullanabilirsin.
+
+1. Chrome’da `chrome://extensions` veya Edge’de `edge://extensions` sayfasını aç.
+2. Geliştirici modunu aç ve **Paketlenmemiş öğe yükle** ile `manifest.json` içeren `browser/profile-links` klasörünü seç. ZIP indirdiysen önce dosyaları bir klasöre çıkar.
+3. Bir profil bağlantısına tıkla. Tarayıcı izin isterse Nethify’ı açmayı onayla. Otomatik açılmazsa **Profili Nethify’da aç** düğmesini kullan.
+
+Uzantı yalnızca tarayıcıda açılan Spotify kullanıcı profillerini yönlendirir. Şarkı, albüm ve çalma listesi bağlantılarını değiştirmez. Discord doğrudan Spotify uygulamasını çağırıyorsa veya tarayıcın uzantı kurulumuna izin vermiyorsa profil bağlantısını Nethify’ın arama kutusuna yapıştır.
+
 ## Müzik ve listeler
 
 - **Görünüm → Ambilight** ile pencerenin kenarlarını çalan şarkının kapak rengiyle aydınlat. Hareketi azalt seçeneği açıkken renk beklemeden değişir.

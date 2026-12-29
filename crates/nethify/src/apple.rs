@@ -1407,7 +1407,7 @@ impl Desk {
             }
             text(ui, rect(a.left() + 52., foot + 15., a.width() - 104., 28.), if name.is_empty() { tr("Settings") } else { &name }, 13., Weight::Medium, WHITE);
             if r.clicked() {
-                self.go(Route::Settings)
+                self.popup(ui.ctx, Menu::Account)
             }
         })
     }

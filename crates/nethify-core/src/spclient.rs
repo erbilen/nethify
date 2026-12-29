@@ -1684,7 +1684,7 @@ fn hidden_state(answer: &Value) -> Option<bool> {
         _ => None,
     }
 }
-fn encode_segment(s: &str) -> String {
+pub fn encode_segment(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {

@@ -1490,17 +1490,11 @@ impl Desk {
         let (b, z, line) = self.small_head(ui, (&p.image, true, Icon::User), tr("Profile"), name, (30., 22.));
         let w = b.width();
         let lists = p.total_public_playlists.max(p.public_playlists.len() as u64);
-        let people = [i18n::tn("{count} Follower", "{count} Followers", p.followers), i18n::tn("{count} Following|one", "{count} Following", p.following)].join(", ");
         let lists = i18n::tn("{count} Public Playlist", "{count} Public Playlists", lists);
-        let facts = format!("{people}, {lists}");
-        let mut about: Vec<&str> = [&p.pronouns, &p.location].into_iter().map(String::as_str).filter(|s| !s.is_empty()).collect();
-        // What does not fit on the first line goes to the second one.
-        let fits = ui.ctx.measure(&facts, 14., Weight::Regular).x <= w;
-        if !fits {
-            about.insert(0, &lists)
-        }
-        text_snug(ui, sub(b, 0., line, w, 20.), if fits { &facts } else { &people }, 14., Weight::Regular, MUTED);
-        text(ui, sub(b, 0., line + 20., w, 20.), &about.join(", "), 14., Weight::Regular, MUTED);
+        let about = [&lists, &p.pronouns, &p.location].into_iter()
+            .map(String::as_str).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+        self.profile_people(ui, route, p, sub(b, 0., line, w, 20.), 14.);
+        text_snug(ui, sub(b, 0., line + 20., w, 20.), &about, 14., Weight::Regular, MUTED);
         let uname = if !p.username.is_empty() {
             p.username.clone()
         } else {
@@ -1553,70 +1547,72 @@ impl Desk {
         }
     }
 
+    fn profile_people(&mut self, ui: &mut Ui, route: &Route, p: &UserProfileView, area: Rect, size: f32) {
+        let labels = [
+            i18n::tn("{count} Follower", "{count} Followers", p.followers),
+            i18n::tn("{count} Following|one", "{count} Following", p.following),
+        ];
+        let widths = labels.each_ref().map(|s| ui.ctx.measure(s, size, Weight::Regular).x);
+        let room = (area.width() - 16.).max(0.);
+        let scale = (room / (widths[0] + widths[1]).max(1.)).min(1.);
+        let mut x = area.left();
+        for (i, (kind, cards)) in [
+            (PeopleList::Followers, &p.followers_list),
+            (PeopleList::Following, &p.following_list),
+        ].into_iter().enumerate() {
+            let width = widths[i] * scale;
+            let a = rect(x, area.top(), width, area.height());
+            let (r, h) = hit(ui, ("profile-stat", i), a, &labels[i]);
+            text_snug(ui, a, &labels[i], size, Weight::Regular, muted_color().lerp(text_color(), h));
+            if r.hovered {
+                tooltip(ui.ctx, r.id, a, kind.title());
+            }
+            if r.clicked() {
+                let name = route.uri().strip_prefix("spotify:user:").unwrap_or(&p.username);
+                let people = Route::People(name.into(), kind);
+                if cards.is_empty() {
+                    self.reload(people.clone());
+                } else {
+                    self.errors.remove(&people);
+                    self.loading.remove(&people);
+                    self.pages.insert(people.clone(), Arc::new(Page::Cards(CardPage {
+                        title: kind.title().into(),
+                        cards: cards.clone(),
+                        ..Default::default()
+                    })));
+                }
+                self.go(people);
+                return;
+            }
+            x += width;
+            if i == 0 {
+                text(ui, rect(x + 5., area.top(), 10., area.height()), "•", size, Weight::Regular, MUTED);
+                x += 16.;
+            }
+        }
+    }
+
     fn spotify_user(&mut self, ui: &mut Ui, route: &Route, p: &UserProfileView) {
         ui.spacing = 0.;
         ui.space(6.);
         let name = [&p.display_name, &p.username].into_iter().find(|n| !n.is_empty()).map_or(tr("Listener"), String::as_str);
         // Name bottom sits a little above the avatar bottom, the facts line over its lower edge.
         let about = [&p.pronouns, &p.location].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(", ");
+        let lists = p.total_public_playlists.max(p.public_playlists.len() as u64);
+        let about = if lists > 0 {
+            [i18n::tn("{count} Public Playlist", "{count} Public Playlists", lists), about]
+                .into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" • ")
+        } else { about };
         let seal = p.is_verified.then_some(profile_badge as spotify::Badge);
         let b = self.poster(ui, (&p.image, true, Icon::User), tr("Profile"), name, seal, if about.is_empty() { 30. } else { 46. });
         let (w, bottom) = (b.width(), b.bottom());
-        let lists = p.total_public_playlists.max(p.public_playlists.len() as u64);
         let uname = if !p.username.is_empty() {
             p.username.clone()
         } else {
             route.uri().strip_prefix("spotify:user:").unwrap_or(route.uri()).to_string()
         };
-        enum StatLink {
-            Followers,
-            Following,
-        }
-        let mut segs: Vec<(String, Option<StatLink>)> = Vec::new();
-        if lists > 0 {
-            segs.push((i18n::tn("{count} Public Playlist", "{count} Public Playlists", lists), None));
-        }
-        if p.followers > 0 {
-            let link = (!p.followers_list.is_empty()).then_some(StatLink::Followers);
-            segs.push((i18n::tn("{count} Follower", "{count} Followers", p.followers), link));
-        }
-        if p.following > 0 {
-            let link = (!p.following_list.is_empty()).then_some(StatLink::Following);
-            segs.push((i18n::tn("{count} Following|one", "{count} Following", p.following), link));
-        }
         let sy = bottom - 20.;
-        let mut x = b.left();
-        let mut open_people: Option<(String, Vec<Card>)> = None;
-        for (i, (label, link)) in segs.iter().enumerate() {
-            let tw = ui.ctx.measure(label, 12.5, Weight::Regular).x.min((b.right() - x).max(0.));
-            let a = rect(x, sy, tw, 20.);
-            if let Some(kind) = link {
-                let (r, h) = hit(ui, ("profile-stat", i), a, label);
-                text(ui, a, label, 12.5, Weight::Regular, muted_color().lerp(text_color(), h));
-                if h > 0.01 {
-                    let ly = a.center().y + 12.5 * 0.52 + 1.;
-                    ui.painter().line(vec2(x, ly), vec2(x + tw, ly), 1.2, WHITE.fade(h));
-                }
-                if r.clicked() {
-                    open_people = Some(match kind {
-                        StatLink::Followers => (tr("Followers").to_string(), p.followers_list.clone()),
-                        StatLink::Following => (tr("Following").to_string(), p.following_list.clone()),
-                    });
-                }
-            } else {
-                text(ui, a, label, 12.5, Weight::Regular, MUTED);
-            }
-            x += tw;
-            if i + 1 < segs.len() {
-                let bw = ui.ctx.measure("•", 12.5, Weight::Regular).x;
-                x += 6.;
-                text(ui, rect(x, sy, bw, 20.), "•", 12.5, Weight::Regular, MUTED);
-                x += bw + 6.;
-            }
-        }
-        if let Some((title, cards)) = open_people {
-            self.open_cards_page(ui.ctx, &title, None, &cards, None, None);
-        }
+        self.profile_people(ui, route, p, rect(b.left(), sy, w, 20.), 12.5);
         if !about.is_empty() {
             text(ui, rect(b.left(), sy - 20., w, 20.), &about, 12.5, Weight::Regular, MUTED);
         }
@@ -2304,6 +2300,10 @@ impl Desk {
         }
         ui.opacity = opacity;
         ui.space(20.);
+        if matches!(route, Route::People(..)) && p.cards.is_empty() {
+            state(ui, Icon::People, tr("Nothing here yet"), "", None);
+            return;
+        }
         let Some(f) = &flight else {
             return self.card_grid(ui, &p.cards);
         };
@@ -2825,7 +2825,7 @@ impl Desk {
             Some(Route::Genre(_)) if autoplay && !self.playing(self.source(c)) => (),
             Some(Route::Genre(_)) if autoplay => return self.toggle(),
             // Nothing there plays as a whole.
-            Some(r @ (Route::Genre(_) | Route::Section(_) | Route::Author(_))) => return self.go(r),
+            Some(r @ (Route::Genre(_) | Route::Section(_) | Route::Author(_) | Route::User(_))) => return self.go(r),
             _ => (),
         }
         let record = c.track.as_ref().and_then(|t| t.album.as_ref()).and_then(|a| Route::link(&a.uri));
@@ -2888,8 +2888,10 @@ impl Desk {
     }
     /// The play button of a card, as visible as `shown` says.
     pub fn card_play(&self, ui: &mut Ui, id: Id, b: Rect, c: &Card, shown: f32) -> bool {
-        // There is nothing of an author that plays as a whole.
-        if c.uri.starts_with("spotify:author:") {
+        // Neither an author nor a listener is a playback context.
+        if c.uri.starts_with("spotify:author:")
+            || c.uri.strip_prefix("spotify:user:").is_some_and(|id| !id.contains(':'))
+        {
             return false;
         }
         // Register the same target on every frame, even when the overlay is transparent.

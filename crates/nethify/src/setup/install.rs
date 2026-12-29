@@ -94,9 +94,34 @@ pub fn default_dir() -> PathBuf {
         .join(r"Programs\Nethify")
 }
 
+const PROFILE_PROTOCOL: &str = r"Software\Classes\nethify";
+const PROFILE_COMMAND: &str = r"Software\Classes\nethify\shell\open\command";
+
+fn profile_command(exe: &Path) -> String {
+    format!(r#""{}" --open-profile "%1""#, exe.display())
+}
+
+fn register_profiles(exe: &Path, txn: &Transaction) -> Result<()> {
+    let mut options = CURRENT_USER.options();
+    options.write().create().transaction(txn);
+    let protocol = options.open(PROFILE_PROTOCOL)?;
+    protocol.set_string("", "URL:Nethify")?;
+    protocol.set_string("URL Protocol", "")?;
+    options.open(PROFILE_COMMAND)?.set_string("", profile_command(exe))?;
+    Ok(())
+}
+
 pub fn sync_version(exe: &Path) -> bool {
     if !installed(exe) {
         return false;
+    }
+    // In-place updates of older installations do not run Setup again.
+    if CURRENT_USER.open(PROFILE_COMMAND).is_err() {
+        if let Ok(txn) = Transaction::new() {
+            if register_profiles(exe, &txn).is_ok() {
+                let _ = txn.commit();
+            }
+        }
     }
     if let Ok(key) = CURRENT_USER.options().read().write().open(KEY) {
         if key.get_string("DisplayVersion").ok().as_deref() != Some(CURRENT_VERSION) {
@@ -333,6 +358,9 @@ impl Locations {
                 key.set_u32(OWN_FOLDER, fresh as u32)?;
             }
             drop(key);
+            if self.key == KEY {
+                register_profiles(&exe, &txn)?;
+            }
             txn.commit()?;
             Ok(())
         })();
@@ -466,6 +494,9 @@ fn remove_installed() -> Result<()> {
         return Err(e.into());
     }
     // Only now, as nothing is taken back any more. Windows passes over an entry without a program.
+    if CURRENT_USER.open(PROFILE_COMMAND).and_then(|k| k.get_string("")).ok() == Some(profile_command(&exe)) {
+        let _ = CURRENT_USER.remove_tree(PROFILE_PROTOCOL);
+    }
     let _ = crate::autostart::clear_for(&exe);
     for path in std::iter::once(&locations.menu).chain(locations.desktop.iter()) {
         let _ = shortcut(path, &exe, false);

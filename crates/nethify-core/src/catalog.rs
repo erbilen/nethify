@@ -3752,14 +3752,25 @@ fn parse_profile_playlist(bytes: &[u8]) -> Option<Card> {
 }
 
 pub fn parse_profile_people(bytes: &[u8]) -> Vec<Card> {
-    let Ok(fields) = parse_fields(bytes) else {
-        return Vec::new();
-    };
-    fields
-        .iter()
-        .filter(|f| f.num == 1 && f.wire == 2)
-        .filter_map(|f| parse_profile_person(f.bytes))
-        .collect()
+    try_parse_profile_people(bytes).unwrap_or_default()
+}
+
+/// A failed response should show the retry action, not an empty list.
+pub fn try_parse_profile_people(bytes: &[u8]) -> Result<Vec<Card>, SpotifyError> {
+    let fields = parse_fields(bytes)?;
+    let mut people = Vec::new();
+    let mut invalid = false;
+    for field in fields.iter().filter(|f| f.num == 1 && f.wire == 2) {
+        if let Some(person) = parse_profile_person(field.bytes) {
+            people.push(person);
+        } else {
+            invalid = true;
+        }
+    }
+    if invalid && people.is_empty() {
+        return Err(SpotifyError::Status { status: 200, body: "Invalid profile list".into() });
+    }
+    Ok(people)
 }
 
 /// Parses `/user-profile-view/v3/profile/{username}` protobuf.
@@ -3910,10 +3921,12 @@ pub async fn load_user_profile(
     let username = user_uri_or_name
         .strip_prefix("spotify:user:")
         .unwrap_or(user_uri_or_name);
+    // The shelves can also be loaded independently when opened.
+    let limit = std::time::Duration::from_secs(6);
     let (view, followers, following) = tokio::join!(
         sp.profile_view_proto(username, 12, 12, 0),
-        sp.profile_followers_proto(username),
-        sp.profile_following_proto(username)
+        tokio::time::timeout(limit, sp.profile_followers_proto(username)),
+        tokio::time::timeout(limit, sp.profile_following_proto(username))
     );
     let mut view = parse_profile_view(&view?)?;
     if view.username.is_empty() {
@@ -3922,12 +3935,14 @@ pub async fn load_user_profile(
     if view.uri.is_empty() {
         view.uri = format!("spotify:user:{username}");
     }
-    view.followers_list = followers
-        .map(|b| parse_profile_people(&b))
-        .unwrap_or_default();
-    view.following_list = following
-        .map(|b| parse_profile_people(&b))
-        .unwrap_or_default();
+    if let Ok(Ok(bytes)) = followers {
+        view.followers_list = parse_profile_people(&bytes);
+    }
+    if let Ok(Ok(bytes)) = following {
+        view.following_list = parse_profile_people(&bytes);
+    }
+    view.followers = view.followers.max(view.followers_list.len() as u64);
+    view.following = view.following.max(view.following_list.len() as u64);
     Ok(view)
 }
 
@@ -5045,6 +5060,24 @@ mod tests {
             "https://mosaic.scdn.co/300/aabbcc"
         );
         assert_eq!(image_url("https://img/x"), "https://img/x");
+    }
+
+    #[test]
+    fn people_lists_distinguish_empty_broken_and_partially_readable_responses() {
+        use crate::proto::{field_bytes, field_string};
+        assert!(try_parse_profile_people(&[]).unwrap().is_empty());
+        assert!(try_parse_profile_people(&[0xff]).is_err());
+        let mut list = Vec::new();
+        field_bytes(&mut list, 1, &[]);
+        assert!(try_parse_profile_people(&list).is_err());
+        let mut person = Vec::new();
+        field_string(&mut person, 1, "spotify:user:ada");
+        field_string(&mut person, 2, "Ada");
+        field_bytes(&mut list, 1, &person);
+        let cards = try_parse_profile_people(&list).unwrap();
+        assert_eq!(cards.len(), 1);
+        assert_eq!(cards[0].uri, "spotify:user:ada");
+        assert_eq!(cards[0].title, "Ada");
     }
 
     #[test]

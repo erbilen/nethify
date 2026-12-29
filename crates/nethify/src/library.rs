@@ -1618,6 +1618,14 @@ impl Desk {
                     WHITE,
                 )
             }
+            if let Some(profile) = self.own_profile() {
+                let area = sub(a, 0., 0., a.width() - exit - 30., a.height());
+                let (response, hover) = hit(ui, "account-profile", area, tr("Profile"));
+                ui.painter().icon(vec2(area.right() - 12., area.center().y), 16., Icon::ChevronRight, MUTED.lerp(WHITE, hover));
+                if response.clicked() {
+                    self.go(profile);
+                }
+            }
             if pill(
                 ui,
                 "exit",

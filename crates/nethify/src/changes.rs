@@ -341,6 +341,14 @@ impl Desk {
                 ctx.toast(Some(Icon::Warning), msg)
             }
             Ok(new) => {
+                // Following a listener also changes the signed-in user's profile.
+                if undo.keys.iter().any(|k| matches!(k, Route::User(_))) {
+                    if let Some(own) = self.own_profile() {
+                        if self.pages.contains_key(&own) || self.loading.contains_key(&own) {
+                            self.reload(own);
+                        }
+                    }
+                }
                 ctx.toast(Some(Icon::Check), undo.message);
                 if let Some(u) = undo.delete {
                     self.pages.remove(&Route::item(&u));

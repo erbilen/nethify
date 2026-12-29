@@ -53,6 +53,7 @@ mod pace;
 mod pages;
 mod picture;
 mod playback;
+mod profile_links;
 mod proxy;
 mod session;
 mod shows;
@@ -121,6 +122,7 @@ struct Nethify {
     rx: mpsc::Receiver<Auth>,
     task: Option<tokio::task::JoinHandle<()>>,
     desk: Option<Desk>,
+    profiles: profile_links::Pending,
     glow: Option<ImageId>,
     login_since: Option<f64>,
     /// The proxy form of the sign-in screen, while it is open.
@@ -648,7 +650,14 @@ impl App for Nethify {
         }
         self.sync_tray_visibility();
         self.poll_auth();
+        let profile = self.profiles.poll(self.desk.is_some());
         if let Some(d) = self.desk.as_mut() {
+            if let Some(route) = profile {
+                if let Some(window) = self.window.as_deref().filter(|_| self.mini.active()) {
+                    self.mini.exit(window);
+                }
+                d.go(route);
+            }
             d.pump_hotkeys(ctx);
             let limit = chosen_limit(d);
             d.pace.feed(info, limit, ctx.time);
@@ -847,9 +856,10 @@ fn run_app() -> Result<(), String> {
     let background = startup != autostart::Mode::Off;
     #[cfg(not(windows))]
     let background = false;
+    let profiles = profile_links::Pending::from_args();
     let instance = match instance::acquire(handoff, background) {
         instance::Start::First(guard) => guard,
-        instance::Start::Existing => return Ok(()),
+        instance::Start::Existing => return profiles.forward().map_err(|e| e.to_string()),
     };
     // Adın Nethify Bizim olduğu zamandan kalan giriş ve ayarlar.
     #[cfg(windows)]
@@ -879,6 +889,7 @@ fn run_app() -> Result<(), String> {
         rx: mpsc::channel().1,
         task: None,
         desk: None,
+        profiles,
         glow: None,
         login_since: None,
         proxy: None,

@@ -58,6 +58,7 @@ pub enum Menu {
     Side(SideHidden, Option<Box<Menu>>),
     /// What is hidden in this part of the sidebar, to be shown again.
     Hidden(&'static str),
+    Account,
     /// The menu of a profile: its gear/settings and the "more" button.
     Profile { username: String, own: bool },
     /// Editing the listener's display name.
@@ -128,6 +129,7 @@ impl Menu {
             Pace => "pace".into(),
             Side(e, _) => format!("side:{}:{}", e.group, e.key),
             Hidden(group) => format!("hidden:{group}"),
+            Account => "account".into(),
             Profile { username, .. } => format!("profile:{username}"),
             ProfileEdit { username, .. } => format!("profile-edit:{username}"),
         }
@@ -362,7 +364,7 @@ enum Do {
     },
     SelectTracks(String),
     EditProfile(String),
-    CopyProfile(String),
+    CopyProfile(String, bool),
     /// The name at Spotify, and the one to show.
     Person(String, String, PersonChange),
     Order(Sorted, OrderPick),
@@ -408,17 +410,6 @@ fn embed_code(uri: &str) -> String {
 pub fn copy(ctx: &mut Context, uri: &str) {
     ctx.copy_text(web_link(uri));
     ctx.toast(Some(Icon::Link), tr("Link copied"))
-}
-
-/// Public link of a profile, with the share id Spotify adds when copying it.
-fn profile_link(username: &str) -> String {
-    let user = username.strip_prefix("spotify:user:").unwrap_or(username);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(0);
-    let si = nanos ^ (user.len() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    format!("https://open.spotify.com/user/{user}?si={si:016x}")
 }
 
 /// Where a menu in Music goes that was asked for at `p`: a hair below the pointer, or above it where there is
@@ -1349,6 +1340,12 @@ impl Desk {
                     list.push(Entry::switch(Icon::Video, tr("Canvas video"), self.extra.canvas, Do::Canvas))
                 }
             }
+            Account => {
+                if let Some(profile) = self.own_profile() {
+                    list.push(Entry::new(Icon::User, tr("Profile"), Do::Open(profile)));
+                }
+                list.push(Entry::new(Icon::Gear, tr("Settings"), Do::Open(Route::Settings)));
+            }
             Profile { username, own } => {
                 if *own {
                     list.push(Entry::new(
@@ -1382,7 +1379,12 @@ impl Desk {
                 list.push(Entry::new(
                     Icon::Link,
                     tr("Copy link to profile"),
-                    Do::CopyProfile(username.clone()),
+                    Do::CopyProfile(username.clone(), false),
+                ));
+                list.push(Entry::new(
+                    Icon::Link,
+                    format!("{} (Nethify)", tr("Copy link to profile")),
+                    Do::CopyProfile(username.clone(), true),
                 ));
             }
             _ => (),
@@ -2322,8 +2324,8 @@ impl Desk {
                 }
                 Do::EditProfile(u) => self.open_profile_edit(ctx, &u),
                 Do::Person(username, name, change) => self.jobs.change_person(username, name, change),
-                Do::CopyProfile(u) => {
-                    ctx.copy_text(profile_link(&u));
+                Do::CopyProfile(u, native) => {
+                    ctx.copy_text(profile_links::url(&u, native));
                     ctx.toast(Some(Icon::Link), tr("Link copied"))
                 }
                 Do::SelectTracks(uri) => {

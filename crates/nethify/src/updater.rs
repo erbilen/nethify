@@ -606,12 +606,19 @@ fn user_desktop(own: Option<&str>, exec: &str) -> String {
     const PACKAGED: &str = include_str!("../../../packaging/linux/io.github.erbilen.Nethify.desktop");
     let mut out = String::new();
     let mut main = false;
-    for line in own.unwrap_or(PACKAGED).lines() {
+    let source = own.unwrap_or(PACKAGED);
+    let has_mime = source.lines().any(|l| l.starts_with("MimeType="));
+    for line in source.lines() {
         if line.starts_with('[') {
             main = line.trim_end() == "[Desktop Entry]"
         }
         if main && line.starts_with("Exec=") {
-            out += &format!("Exec={exec}\n")
+            out += &format!("Exec={exec} %u\n");
+            if !has_mime {
+                out += "MimeType=x-scheme-handler/nethify;\n";
+            }
+        } else if main && line.starts_with("MimeType=") && !line.split(';').any(|m| m.trim_start_matches("MimeType=") == "x-scheme-handler/nethify") {
+            out += &format!("{};x-scheme-handler/nethify;\n", line.trim_end_matches(';'));
         } else if !(main && line.starts_with("TryExec=")) {
             out += &format!("{line}\n")
         }
@@ -684,7 +691,7 @@ pub(super) fn place_entry(base: &Path) {
         return;
     }
     // With `TryExec` it leaves the menu together with the file.
-    let start = format!("Exec={}\n", exec_quoted(path));
+    let start = format!("Exec={} %u\n", exec_quoted(path));
     let entry = user_desktop(own.as_deref(), &exec_quoted(path)).replacen(&start, &format!("{start}TryExec={path}\n"), 1);
     if fs::create_dir_all(base.join("applications")).and_then(|_| fs::write(&file, entry)).is_ok() {
         let icon = base.join(format!("icons/hicolor/512x512/apps/{}.png", crate::APP_ID));
@@ -1711,10 +1718,10 @@ mod tests {
     #[test]
     fn the_desktop_entry_of_an_update_replaces_the_packaged_one() {
         let entry = user_desktop(None, "\"/home/me/Nethify\"");
-        assert!(entry.starts_with("[Desktop Entry]\n") && entry.contains("\nExec=\"/home/me/Nethify\"\n"), "{entry}");
+        assert!(entry.starts_with("[Desktop Entry]\n") && entry.contains("\nExec=\"/home/me/Nethify\" %u\nMimeType=x-scheme-handler/nethify;\n"), "{entry}");
         assert!(entry.contains("\nIcon=io.github.erbilen.Nethify\n") && !entry.contains("Exec=Nethify"));
         let own = "[Desktop Entry]\nName=My music\nTryExec=Nethify\nExec=Nethify\nIcon=mine\n\n[Desktop Action Quit]\nExec=pkill Nethify\n";
-        assert_eq!(user_desktop(Some(own), "new"), "[Desktop Entry]\nName=My music\nExec=new\nIcon=mine\n\n[Desktop Action Quit]\nExec=pkill Nethify\n");
+        assert_eq!(user_desktop(Some(own), "new"), "[Desktop Entry]\nName=My music\nExec=new %u\nMimeType=x-scheme-handler/nethify;\nIcon=mine\n\n[Desktop Action Quit]\nExec=pkill Nethify\n");
 
         let old = "[Desktop Entry]\nType=Application\nName=Nethify\nComment=Independent Spotify client\nExec=\"/x\"\nIcon=nethify\nTerminal=false\nCategories=AudioVideo;Audio;Player;\n";
         assert!(is_old_user_desktop(old));

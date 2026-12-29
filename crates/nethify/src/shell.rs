@@ -1351,7 +1351,18 @@ impl Desk {
             }
         }
     }
-    /// The listener's picture, which opens the settings.
+    pub fn own_profile(&self) -> Option<Route> {
+        let account = match self.pages.get(&Route::Profile).map(AsRef::as_ref) {
+            Some(Page::Profile(p)) => Some(p),
+            _ => None,
+        };
+        let username = account.map(|p| p.username.as_str()).filter(|s| !s.is_empty())
+            .or_else(|| account.and_then(|p| p.uri.strip_prefix("spotify:user:")))
+            .unwrap_or(&self.jobs.user);
+        (!username.is_empty()).then(|| Route::User(format!("spotify:user:{username}")))
+    }
+
+    /// The listener's picture opens the account menu.
     pub fn me(&mut self, ui: &mut Ui, a: Rect) {
         let (r, h) = hit(ui, "me", a, tr("Profile and settings"));
         let art = match self.pages.get(&Route::Profile).map(AsRef::as_ref) {
@@ -1365,10 +1376,7 @@ impl Desk {
             tooltip(ui.ctx, r.id, a, tr("Profile and settings"))
         }
         if r.clicked() {
-            if self.route != Route::Settings {
-                self.v.next_transition = Some(Transition::SlideX(1.0));
-            }
-            self.go(Route::Settings)
+            self.popup(ui.ctx, menus::Menu::Account)
         }
     }
 }
