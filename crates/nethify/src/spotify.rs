@@ -671,7 +671,7 @@ impl Desk {
         if mixed.is_some() && w > 210. {
             if let Some(Page::Profile(user)) = self.pages.get(&Route::Profile).cloned().as_deref() {
                 let name = if user.display_name.is_empty() { tr("You") } else { &user.display_name };
-                self.cover(ui, sub(line, 0., 0., 24., 24.), &user.avatar, true, Icon::User);
+                self.cover(ui, sub(line, 0., 0., 24., 24.), &self.extra.profile_photo(&user.username, &user.avatar), true, Icon::User);
                 let by = tr("Mixed by");
                 let intro = ui.ctx.measure(by, 12.5, Weight::Regular).x + 5.;
                 text(ui, sub(line, 28., 0., intro, 24.), by, 12.5, Weight::Regular, MUTED);

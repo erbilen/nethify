@@ -5890,6 +5890,77 @@ async fn spotify_library_header() {
 }
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs NETHIFY_FIXTURE and a GPU"]
+async fn profile_banner_layout() {
+    let mut w = Walk::new((1220, 780)).await;
+    i18n::set(i18n::Language::Turkish);
+    let route = Route::User("spotify:user:mira".into());
+    w.go(route.clone()).await;
+    let key = "spotify:local-banner:mira";
+    let folder = nethify_core::user_data::data_dir().join("covers");
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join(format!("lab-banner-{}.jpg", std::process::id()));
+    std::fs::write(&path, include_bytes!("../../../../assets/themes/apple-music/1.jpg")).unwrap();
+    w.desk().extra.playlist_covers.insert(key.into(), path.to_string_lossy().into_owned());
+    for skin in [Skin::Glass, Skin::Apple, Skin::Spotify] {
+        w.app.0.set_skin(&mut w.host.ctx, skin);
+        w.wait().await;
+        let avatar = w.desk().v.hero_current.clone().unwrap().1;
+        let menu = w.host.ctx.access_nodes().iter().find(|n| n.label == tr("More options") &&
+            n.rect.left() > avatar.right() && n.rect.center().y > avatar.center().y && n.rect.center().y < avatar.bottom())
+            .expect("the profile menu sits beside the overlapping avatar").rect;
+        w.save(&format!("banner-{skin:?}"));
+        w.press(menu.center());
+        w.wait().await;
+        assert!(w.find("Profil banner’ı seç (bu cihazda)").is_some());
+        assert!(w.find("Banner’ı kaldır").is_some());
+        if skin == Skin::Spotify {
+            w.click("Banner’ı kaldır");
+        } else {
+            w.desk().v.menu = None;
+        }
+        w.wait().await;
+    }
+    assert!(!w.desk().extra.playlist_covers.contains_key(key));
+    assert!(!path.exists());
+    w.save("profile-without-banner");
+    w.click(tr("Edit profile"));
+    w.wait().await;
+    w.save("profile-editor");
+    assert!(w.find("Profil fotoğrafını değiştir").is_some());
+    assert!(w.find("Banner seç").is_some());
+    let photo_key = "spotify:local-avatar:mira";
+    let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/themes/apple-music/2.jpg");
+    w.app.0.set_playlist_cover(&mut w.host.ctx, photo_key, Some(sample));
+    w.wait().await;
+    let saved = PathBuf::from(&w.desk().extra.playlist_covers[photo_key]);
+    assert!(saved.exists());
+    w.save("profile-photo");
+    w.click("Kaldır");
+    w.wait().await;
+    assert!(!w.desk().extra.playlist_covers.contains_key(photo_key));
+    assert!(!saved.exists());
+    i18n::set(i18n::Language::English);
+}
+
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs NETHIFY_FIXTURE, GPU and GitHub access"]
+async fn manual_update_button() {
+    let mut w = Walk::new(NORMAL).await;
+    w.go(Route::Settings).await;
+    w.scroll_to("Check for updates", 500.).await;
+    w.click("Check for updates");
+    let start = Instant::now();
+    while w.desk().updater.checking() && start.elapsed().as_secs() < 25 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        w.frames(2);
+    }
+    let status = w.desk().updater.summary();
+    w.save("manual-update");
+    assert!(status == tr("Nethify is up to date") || w.desk().updater.visible(), "{status}");
+}
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs NETHIFY_FIXTURE and a GPU"]
 async fn profile_follow_back_and_spacing() {
     let mut w = Walk::new((1100, 760)).await;
     w.app.0.set_skin(&mut w.host.ctx, Skin::Apple);

@@ -993,6 +993,10 @@ pub const EQ_PRESETS: &[(&str, [f32; EQ_BANDS])] = &[
     ("Vocal Booster", [-1.0, -2.0, 0.0, 3.0, 3.0, 2.0]),
 ];
 impl Extras {
+    pub fn profile_photo(&self, username: &str, original: &ImageSet) -> ImageSet {
+        self.playlist_covers.get(&format!("spotify:local-avatar:{username}"))
+            .map(|path| playlist_cover_art(path)).unwrap_or_else(|| original.clone())
+    }
     /// Whether Nethify sends its own activity to Discord.
     pub fn own_presence(&self) -> bool {
         self.discord && self.discord_source == DiscordSource::Nethify

@@ -1366,7 +1366,7 @@ impl Desk {
     pub fn me(&mut self, ui: &mut Ui, a: Rect) {
         let (r, h) = hit(ui, "me", a, tr("Profile and settings"));
         let art = match self.pages.get(&Route::Profile).map(AsRef::as_ref) {
-            Some(Page::Profile(p)) => p.avatar.clone(),
+            Some(Page::Profile(p)) => self.extra.profile_photo(&p.username, &p.avatar),
             _ => ImageSet::default(),
         };
         self.cover(ui, a, &art, true, Icon::User);

@@ -1869,7 +1869,7 @@ impl Desk {
         } else if let Some(old) = self.extra.playlist_covers.remove(uri) {
             remove_old(old, &covers);
         }
-        if uri.starts_with("spotify:local-banner:") {
+        if uri.starts_with("spotify:local-banner:") || uri.starts_with("spotify:local-avatar:") {
             self.save();
             ctx.request_repaint();
             return;

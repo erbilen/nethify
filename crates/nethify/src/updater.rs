@@ -885,13 +885,14 @@ impl Updater {
         });
     }
 
-    /// Called from Settings. Returns true when a check was started.
+    /// A click during a scheduled check should also report its result.
     pub fn check_now(&mut self) -> bool {
-        if self.check_rx.is_some() || self.transfer.is_some() {
-            return false;
+        if self.check_rx.is_some() {
+            self.manual = true;
+            return true;
         }
         self.check(true);
-        true
+        self.checking()
     }
 
     /// Shows an update offer in the lab without asking GitHub.
@@ -1639,7 +1640,18 @@ mod tests {
     }
 
     #[test]
+    fn manual_click_joins_a_scheduled_check() {
+        let mut updater = Updater::default();
+        let (tx, rx) = mpsc::channel();
+        updater.check_rx = Some(rx);
+        assert!(updater.check_now() && updater.manual);
+        tx.send(Ok(None)).unwrap();
+        assert!(matches!(updater.check_rx.as_ref().unwrap().try_recv(), Ok(Ok(None))));
+    }
+
+    #[test]
     fn compares_versions() {
+        assert!(version_newer("v1.0.10","1.0.9"));
         assert!(version_newer("v0.2.0", "0.1.0"));
         assert!(version_newer("0.2.10", "0.2.9"));
         assert!(!version_newer("v0.2.0", "0.2.0"));

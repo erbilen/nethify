@@ -1353,6 +1353,16 @@ impl Desk {
                         tr("Edit profile"),
                         Do::EditProfile(username.clone()),
                     ));
+                    let key = format!("spotify:local-banner:{username}");
+                    let (choose, remove) = match i18n::current() {
+                        i18n::Language::Turkish => ("Profil banner’ı seç (bu cihazda)", "Banner’ı kaldır"),
+                        i18n::Language::Russian => ("Выбрать локальный баннер", "Удалить баннер"),
+                        _ => ("Choose local banner", "Remove local banner"),
+                    };
+                    list.push(Entry::new(Icon::Photo, choose, Do::Cover(key.clone())));
+                    if self.extra.playlist_covers.contains_key(&key) {
+                        list.push(Entry::new(Icon::Undo, remove, Do::CoverReset(key)));
+                    }
                 } else {
                     let page = self.pages.values().find_map(|p| match &**p {
                         Page::User(u) if u.username == *username => Some(u),
@@ -1445,7 +1455,7 @@ impl Desk {
         let h = match m {
             Edit { uri, folder, .. } if !uri.is_empty() && !*folder => 300.,
             Edit { .. } => 200.,
-            ProfileEdit { .. } => 330.,
+            ProfileEdit { .. } => 382.,
             Blend(_) => 600f32.min(ctx.screen.height() - 24.),
             Delete(..) | Block(..) | Clear => 206.,
             // One that is empty says so.
@@ -1820,6 +1830,7 @@ impl Desk {
                         }
                     }
                     ProfileEdit { username, name, original, avatar, saving, error } => {
+                        ui.spacing = 0.;
                         let head_row = row(ui, 34.);
                         text(
                             ui,
@@ -1841,7 +1852,8 @@ impl Desk {
                         }
                         ui.space(8.);
                         let body = row(ui, 144.);
-                        self.cover(ui, sub(body, 0., 6., 120., 120.), avatar, true, Icon::User);
+                        let photo = self.extra.profile_photo(username, avatar);
+                        self.cover(ui, sub(body, 0., 6., 120., 120.), &photo, true, Icon::User);
                         let bx = 140.;
                         let bw = (body.width() - bx).max(120.);
                         let input_rect = sub(body, bx, 8., bw, 46.);
@@ -1875,10 +1887,25 @@ impl Desk {
                             ui.painter().text(vec2(body.left() + bx, body.top() + 110.), &l, pink());
                         }
                         ui.space(10.);
-                        para(
-                            ui,
-                            tr("By proceeding, you agree to give Spotify access to the image you choose to upload. Please make sure you have the right to upload the image."),
-                        );
+                        let (photo_label, banner_label, reset, note) = match i18n::current() {
+                            i18n::Language::Turkish => ("Profil fotoğrafını değiştir", "Banner seç", "Kaldır", "Görseller hemen kaydedilir ve yalnızca bu cihazda görünür."),
+                            i18n::Language::Russian => ("Изменить фото", "Выбрать баннер", "Убрать", "Фото и баннер сохраняются сразу и только на этом устройстве."),
+                            _ => ("Change profile photo", "Choose banner", "Remove", "Images are saved immediately and only appear on this device."),
+                        };
+                        for (kind, title) in [("avatar", photo_label), ("banner", banner_label)] {
+                            let key = format!("spotify:local-{kind}:{username}");
+                            let has_image = self.extra.playlist_covers.contains_key(&key);
+                            let area = row(ui, 36.);
+                            let width = area.width() - if has_image { 104. } else { 0. };
+                            if pill(ui, ("pick",kind), sub(area, 0., 0., width, 36.), title, Some(Icon::Photo), false) {
+                                self.choose_playlist_cover(ui.ctx, &key);
+                            }
+                            if has_image && pill(ui, ("reset",kind), sub(area, width+8., 0., 96., 36.), reset, Some(Icon::Undo), false) {
+                                self.set_playlist_cover(ui.ctx, &key, None);
+                            }
+                            ui.space(8.);
+                        }
+                        para(ui, note);
                     }
                     _ => {
                         if entries.is_empty() {

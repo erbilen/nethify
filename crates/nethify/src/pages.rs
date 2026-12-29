@@ -1483,29 +1483,10 @@ impl Desk {
     }
 
     fn user(&mut self, ui: &mut Ui, route: &Route, p: &UserProfileView) {
-        if p.is_current_user {
-            let key = format!("spotify:local-banner:{}", p.username);
-            let (choose, remove) = match i18n::current() {
-                i18n::Language::Turkish => ("Profil banner’ı seç (bu cihazda)", "Banner’ı kaldır"),
-                i18n::Language::Russian => ("Выбрать локальный баннер", "Удалить баннер"),
-                _ => ("Choose local banner", "Remove local banner"),
-            };
-            if let Some(path) = self.extra.playlist_covers.get(&key) {
-                let w = ui.available_width();
-                let area = ui.allocate(vec2(w, (w / 4.).clamp(90., 240.)));
-                if let Some((id, _, aspect, _)) = self.art.picture(ui.ctx, &self.jobs, &playlist_cover_art(path), w, self.extra.artwork) {
-                    let ratio = w / area.height() / aspect.max(0.01);
-                    let uv = Rect::from_center_size(vec2(0.5, 0.5), vec2(ratio.min(1.), ratio.recip().min(1.)));
-                    ui.painter().image(area, 14., id, uv, Color::white(1.));
-                }
-                if action(ui, remove, Icon::Undo, false) {
-                    self.set_playlist_cover(ui.ctx, &key, None);
-                }
-            }
-            if action(ui, choose, Icon::User, false) {
-                self.choose_playlist_cover(ui.ctx, &key);
-            }
-        }
+        let banner = if p.is_current_user {
+            self.extra.playlist_covers.get(&format!("spotify:local-banner:{}", p.username))
+                .map(|path| playlist_cover_art(path))
+        } else { None };
         let follows = self.follows_me(p);
         let (status, back) = match i18n::current() {
             i18n::Language::Turkish => ("Seni takip ediyor", "Geri takip et"),
@@ -1514,12 +1495,44 @@ impl Desk {
         };
         let status = if follows { status } else { "" };
         let label = if p.is_following { tr("Following|done") } else if follows { back } else { tr("Follow") };
-        if css::spotify() {
+        if css::spotify() && !p.is_current_user {
             return self.spotify_user(ui, route, p, status, label);
         }
         ui.spacing = 0.;
         let name = [&p.display_name, &p.username].into_iter().find(|n| !n.is_empty()).map_or(tr("Listener"), String::as_str);
-        let (b, z, line) = self.small_head(ui, (&p.image, true, Icon::User), tr("Profile"), name, (30., 22.));
+        let (b, z, line) = if p.is_current_user {
+            let width = ui.available_width();
+            let cover = row(ui, (width / 4.).clamp(100., 240.));
+            let background = if text_color().luma() > 0.5 { Color::hex(0x18181b) } else { Color::WHITE };
+            ui.painter().fill(cover, 16., Color::BLACK);
+            if let Some((id, _, aspect, _)) = banner.as_ref().and_then(|art| self.art.picture(ui.ctx, &self.jobs, art, width, self.extra.artwork)) {
+                let ratio = width / cover.height() / aspect.max(0.01);
+                let uv = Rect::from_center_size(vec2(0.5, 0.5), vec2(ratio.min(1.), ratio.recip().min(1.)));
+                ui.painter().image(cover, 16., id, uv, Color::WHITE);
+            }
+            let side = (width * 0.21).clamp(86., HEAD);
+            let inset = (width * 0.035).clamp(14., 28.);
+            let avatar = rect(cover.left()+inset, cover.bottom()-side*0.5, side, side);
+            ui.painter().fill(avatar.expand(6.), Corner::Capsule, background);
+            let photo = self.extra.profile_photo(&p.username, &p.image);
+            self.hero_cover(ui, avatar, &photo, true, Icon::User);
+            let edit = rect(cover.right()-48., cover.top()+12., 36., 36.);
+            ui.painter().fill(edit, Corner::Capsule, Color::black(0.55));
+            let (response, _) = hit(ui, "banner-edit", edit, tr("Edit profile"));
+            ui.painter().icon(edit.center(), 18., Icon::Pencil, Color::WHITE);
+            if response.hovered { tooltip(ui.ctx, response.id, edit, tr("Edit profile")); }
+            if response.clicked() { self.open_profile_edit(ui.ctx, &p.username); }
+            let narrow = width < 440.;
+            let left = if narrow { inset } else { inset + side + 22. };
+            let top = if narrow { side*0.5+12. } else { 12. };
+            let line = if narrow { 30. } else { 38. };
+            let area = row(ui, top + line + 44.);
+            let info = sub(area, left, top, (width-left-if css::spotify() {98.} else {54.}).max(1.), line+40.);
+            self.head_title(ui, sub(info, 0., 0., info.width(), line), name, if narrow {22.} else {29.}, p.is_verified);
+            (info, info.height(), line)
+        } else {
+            self.small_head(ui, (&p.image, true, Icon::User), tr("Profile"), name, (30., 22.))
+        };
         let w = b.width();
         let lists = p.total_public_playlists.max(p.public_playlists.len() as u64);
         let lists = i18n::tn("{count} Public Playlist", "{count} Public Playlists", lists);
@@ -1533,6 +1546,15 @@ impl Desk {
             route.uri().strip_prefix("spotify:user:").unwrap_or(route.uri()).to_string()
         };
         let mut actions = sub(b, 0., z - 40., w, 36.);
+        if p.is_current_user {
+            actions = rect(b.right()+8., b.top(), 36., 36.);
+            if css::spotify() {
+                if icon(ui, "profile-settings", actions, Icon::Gear, tr("Settings"), false) {
+                    self.go(Route::Settings)
+                }
+                actions = sub(actions, 44., 0., 36., 36.);
+            }
+        }
         let mut x = 0.;
         if !p.is_current_user {
             self.know_person(&uname);

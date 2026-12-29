@@ -1,7 +1,7 @@
-# Nethify 1.0.10
+# Nethify 1.0.11
 
 ## What’s new
 
-- Choose 100%, 110%, 125% or 150% for Dynamic Island in Appearance.
-- Profiles show who follows you and offer Follow back when you don't follow them yet.
-- The profile menu now stays clear of longer follow buttons.
+- Your profile photo overlaps the banner in all three themes. A black banner appears until you choose an image.
+- Open Edit profile to change your photo or banner on this device.
+- Checking for updates now shows feedback even when an automatic check is already running.

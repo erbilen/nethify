@@ -1398,7 +1398,7 @@ impl Desk {
             }
             let pending = self.updater.visible();
             let (art, name) = match self.pages.get(&Route::Profile).map(AsRef::as_ref) {
-                Some(Page::Profile(p)) => (p.avatar.clone(), if p.display_name.is_empty() { p.username.clone() } else { p.display_name.clone() }),
+                Some(Page::Profile(p)) => (self.extra.profile_photo(&p.username, &p.avatar), if p.display_name.is_empty() { p.username.clone() } else { p.display_name.clone() }),
                 _ => (ImageSet::default(), String::new()),
             };
             self.cover(ui, rect(a.left() + 18., foot + 15., 28., 28.), &art, true, Icon::User);

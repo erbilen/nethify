@@ -1582,7 +1582,7 @@ impl Desk {
                     self.cover(
                         ui,
                         sub(a, 15., 14., 66., 66.),
-                        &user.avatar,
+                        &self.extra.profile_photo(&user.username, &user.avatar),
                         true,
                         Icon::User,
                     );
@@ -2120,9 +2120,11 @@ impl Desk {
                     check,
                     Some(Icon::Download),
                     false,
-                ) && !checking
-                {
-                    self.updater.check_now();
+                ) {
+                    if self.updater.check_now() {
+                        ui.ctx.toast(Some(Icon::Download), tr("Checking for updates…"));
+                    }
+                    ui.ctx.request_repaint();
                 }
             }
             #[cfg(windows)]
