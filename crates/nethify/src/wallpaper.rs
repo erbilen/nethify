@@ -17,7 +17,7 @@ use windows::{
             Direct2D::{Common::*, *},
             DirectWrite::*,
             Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
-            Gdi::{EnumDisplayMonitors, MonitorFromWindow, RedrawWindow, ValidateRect, HDC, HMONITOR, MONITOR_DEFAULTTONULL, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE},
+            Gdi::{EnumDisplayMonitors, MonitorFromWindow, RedrawWindow, BeginPaint, EndPaint, PAINTSTRUCT, HDC, HMONITOR, MONITOR_DEFAULTTONULL, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE},
         },
         UI::WindowsAndMessaging::*,
     },
@@ -426,7 +426,10 @@ unsafe extern "system" fn window(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
         // The picture stays until the next one.
         WM_ERASEBKGND => LRESULT(1),
         WM_PAINT => unsafe {
-            let _ = ValidateRect(Some(hwnd), None);
+            // Only this ends every kind of request to paint. One that is left comes again at once.
+            let mut p = PAINTSTRUCT::default();
+            BeginPaint(hwnd, &mut p);
+            let _ = EndPaint(hwnd, &p);
             LRESULT(0)
         },
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
@@ -434,12 +437,16 @@ unsafe extern "system" fn window(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
     }
 }
 /// Waits, but answers messages at once: the desktop shares its input with windows inside of it.
-unsafe fn rest(time: Duration) {
+/// Returns how many there were, and the last one.
+unsafe fn rest(time: Duration) -> (u32, u32) {
+    let mut seen = (0, 0);
     let end = Instant::now() + time;
     unsafe {
         loop {
             let mut msg = MSG::default();
-            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            // Whatever comes, the next picture is not late.
+            while Instant::now() < end && PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                seen = (seen.0 + 1, msg.message);
                 DispatchMessageW(&msg);
             }
             let left = end.saturating_duration_since(Instant::now());
@@ -449,6 +456,7 @@ unsafe fn rest(time: Duration) {
             MsgWaitForMultipleObjects(None, false, left.as_millis().max(1) as u32, QS_ALLINPUT);
         }
     }
+    seen
 }
 /// The wallpaper of one monitor.
 struct Screen {
@@ -652,7 +660,8 @@ mod tests {
                 }
                 let hwnd = screen.hwnd;
                 step(line!());
-                rest(Duration::from_millis(5));
+                let (many, last) = rest(Duration::from_millis(100));
+                assert!(many < 100, "message {last:#x} came {many} times");
                 step(line!());
                 drop(screen);
                 step(line!());
