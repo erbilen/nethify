@@ -1685,7 +1685,10 @@ impl Desk {
     }
     pub fn sync_tray(&mut self) {
         #[cfg(windows)]
-        island::sync(self);
+        {
+            let lines = self.sung_lines();
+            island::sync(self, lines)
+        }
         let a = &self.audio;
         let tip = match a.now_playing.as_ref().filter(|_| a.playing || a.paused) {
             Some(t) => {
@@ -2036,12 +2039,43 @@ impl Desk {
     }
     /// Pictures are as large as they are shown, and would wait in memory for a window that is closed.
     pub fn drop_pictures(&mut self) {
-        if !self.art.away {
+        // The island goes on singing while the window is minimized.
+        let sings = cfg!(windows) && self.extra.island && self.extra.island_pinned && !self.extra.no_island_lyrics;
+        if !self.art.away && !sings {
             return;
+        }
+        if self.art.away {
+            let art = &mut self.art;
+            self.waiting.retain(|event| match event {
+                Event::Art(url, ..) => {
+                    art.forget(url);
+                    false
+                }
+                _ => true,
+            })
         }
         while let Ok(event) = self.rx.try_recv() {
             match event {
-                Event::Art(url, ..) => self.art.forget(&url),
+                Event::Art(url, ..) if self.art.away => self.art.forget(&url),
+                Event::Page(r @ Route::Lyrics(_), id, result) if sings => {
+                    if self.loading.get(&r) != Some(&id) {
+                        continue;
+                    }
+                    self.loading.remove(&r);
+                    match result {
+                        Ok(page) => {
+                            // Only the song that plays needs them while nobody looks.
+                            self.pages.retain(|k, _| !matches!(k, Route::Lyrics(_)));
+                            self.pages.insert(r, page);
+                        }
+                        Err(why) => {
+                            self.errors.insert(r, why);
+                        }
+                    }
+                }
+                Event::Translation(key, found) if sings => {
+                    self.v.translations.insert(key, Some(Arc::new(found.unwrap_or_default())));
+                }
                 event => self.waiting.push_back(event),
             }
         }

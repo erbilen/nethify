@@ -952,6 +952,9 @@ pub struct Extras {
     pub island: bool,
     #[serde(default)]
     pub island_pinned: bool,
+    /// The small card of a pinned island goes without the line that is sung.
+    #[serde(default)]
+    pub no_island_lyrics: bool,
     #[serde(default)]
     pub island_size: Option<u16>,
     #[serde(default = "normal_size")]
@@ -1175,6 +1178,8 @@ pub struct View {
     /// By song and language, see [`verse::translation_key`]. `None` while they are asked for.
     pub translations: HashMap<String, Option<Arc<Vec<String>>>>,
     pub ambilight: shell::Beat,
+    #[cfg(windows)]
+    pub sung: verse::Sung,
     /// The song that went into the played ones last.
     pub played_last: String,
     /// The button the player menu grows from, and whether volume is in reach without it.

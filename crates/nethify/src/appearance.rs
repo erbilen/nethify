@@ -282,6 +282,14 @@ impl Desk {
                 }
             }
             let turkish = i18n::current() == i18n::Language::Turkish;
+            if self.extra.island_pinned {
+                let label = if turkish { "Dynamic Island’da şarkı sözleri" } else { "Lyrics in Dynamic Island" };
+                if self.setting_switch(ui, label, !self.extra.no_island_lyrics) {
+                    self.extra.no_island_lyrics ^= true;
+                    self.save()
+                }
+                self.say(ui, if turkish { "Söylenen satır küçük kartta görünür. Çeviri açıksa altında o da yer alır." } else { "Shows the line that is sung in the compact card, with its translation if that is on." })
+            }
             let size_label = if turkish { "Dynamic Island boyutu" } else { "Dynamic Island size" };
             let sizes = island::SIZES.map(|n| if turkish { format!("%{n}") } else { format!("{n}%") });
             let labels = sizes.each_ref().map(String::as_str);

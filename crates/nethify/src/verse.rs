@@ -113,6 +113,81 @@ fn chip(ui: &mut Ui, key: &str, a: Rect, label: &str, on: bool) -> bool {
     r.clicked()
 }
 
+/// A line for the island, and the time in the song when it is there.
+#[cfg(any(windows, test))]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SungLine {
+    pub from: u64,
+    pub until: u64,
+    pub words: String,
+    /// Its translation, or nothing.
+    pub below: String,
+}
+/// Lines go on until the next one if that comes this soon.
+#[cfg(any(windows, test))]
+const BREATH: u64 = 2500;
+
+/// The lines with their times moved by `offset`. Lyrics without times have none.
+#[cfg(any(windows, test))]
+fn sung_lines(l: &lyrics::Lyrics, translated: Option<&[String]>, duration: u64, offset: i32) -> Vec<SungLine> {
+    if l.sync_type == "UNSYNCED" {
+        return Vec::new();
+    }
+    let rows = rows(l, duration);
+    let ends = rows.iter().enumerate().map(|(n, r)| match rows.get(n + 1) {
+        Some(next) if next.from.saturating_sub(r.until) < BREATH => next.from,
+        _ => r.until,
+    });
+    let move_by = |ms: u64| ms.saturating_add_signed(-(offset as i64));
+    let one_line = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let line = |(r, until): (&Row, u64)| {
+        let i = r.line?;
+        let below = translated.and_then(|t| t.get(i)).map_or(String::new(), |s| one_line(s));
+        Some(SungLine { from: move_by(r.from), until: move_by(until), words: one_line(&l.lines[i].words), below })
+    };
+    rows.iter().zip(ends).filter_map(line).collect()
+}
+
+/// The lines of the song that plays, and what they were made of.
+#[cfg(windows)]
+#[derive(Default)]
+pub struct Sung {
+    page: Option<Arc<Page>>,
+    translated: Option<Arc<Vec<String>>>,
+    offset: i32,
+    lines: Arc<Vec<SungLine>>,
+}
+#[cfg(windows)]
+impl Desk {
+    /// What the island sings along. Asks for the lyrics of the song if they are not there yet.
+    pub fn sung_lines(&mut self) -> Arc<Vec<SungLine>> {
+        let wanted = self.extra.island && self.extra.island_pinned && !self.extra.no_island_lyrics;
+        let song = self.audio.now_playing.as_ref().filter(|t| wanted && t.uri.starts_with("spotify:track:"));
+        let Some((uri, duration)) = song.map(|t| (t.uri.clone(), t.duration_ms)) else {
+            self.v.sung = Default::default();
+            return Default::default();
+        };
+        let key = Route::Lyrics(uri.clone());
+        self.ensure(&key);
+        let Some(page) = self.pages.get(&key).cloned() else {
+            self.v.sung = Default::default();
+            return Default::default();
+        };
+        let translated = self.translation(&uri, &page);
+        let same = |a: &Option<Arc<Vec<String>>>, b: &Option<Arc<Vec<String>>>| a.as_ref().map(Arc::as_ptr) == b.as_ref().map(Arc::as_ptr);
+        let old = &self.v.sung;
+        let known = old.page.as_ref().is_some_and(|p| Arc::ptr_eq(p, &page)) && same(&old.translated, &translated) && old.offset == self.extra.offset;
+        if !known {
+            let lines = match &*page {
+                Page::Lyrics(l) => sung_lines(l, translated.as_ref().map(|t| t.as_slice()), duration, self.extra.offset),
+                _ => Vec::new(),
+            };
+            self.v.sung = Sung { page: Some(page), translated, offset: self.extra.offset, lines: Arc::new(lines) }
+        }
+        self.v.sung.lines.clone()
+    }
+}
+
 /// Lyrics are translated anew for another language.
 pub fn translation_key(uri: &str, tag: &str) -> String {
     format!("{tag} {uri}")
@@ -501,6 +576,22 @@ impl Desk {
         }
         self.verse_foot(ui, rect(b.left(), a.top() + full + 6., width, 26.), l, flat || css::apple())
     }
+}
+
+#[test]
+fn the_island_gets_lines_with_their_time_and_translation() {
+    let line = |start_ms, words: &str| lyrics::LyricLine { start_ms, words: words.into(), ..Default::default() };
+    let mut l = lyrics::Lyrics { sync_type: "LINE_SYNCED".into(), lines: vec![line(1000, "One  line"), line(4000, "Two"), line(8000, "♪"), line(30_000, "Three")], ..Default::default() };
+    let translated = ["Bir satır".to_owned(), String::new(), String::new(), "Üç".to_owned()];
+    let found = sung_lines(&l, Some(&translated), 40_000, 0);
+    let short: Vec<_> = found.iter().map(|s| (s.from, s.words.as_str(), s.below.as_str())).collect();
+    assert_eq!(short, [(1000, "One line", "Bir satır"), (4000, "Two", ""), (30_000, "Three", "Üç")]);
+    assert_eq!(found[0].until, 4000);
+    assert!(found[1].until < 30_000, "the solo has no line");
+    // As in the window, an offset brings them earlier.
+    assert_eq!(sung_lines(&l, None, 40_000, 300)[1].from, 3700);
+    l.sync_type = "UNSYNCED".into();
+    assert!(sung_lines(&l, None, 40_000, 0).is_empty());
 }
 
 #[test]

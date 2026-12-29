@@ -2,10 +2,11 @@
 use super::{
     cover_cache, duck, media,
     tray::{self, Command},
+    verse::SungLine,
     Desk,
 };
 use std::{
-    sync::{mpsc, Mutex},
+    sync::{mpsc, Arc, Mutex},
     time::{Duration, Instant},
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
@@ -50,6 +51,7 @@ struct State {
     playing: bool,
     position: u64,
     updated: Option<Instant>,
+    lines: Arc<Vec<SungLine>>,
 }
 static STATE: std::sync::LazyLock<Mutex<State>> = std::sync::LazyLock::new(Default::default);
 struct Song {
@@ -62,7 +64,29 @@ struct Song {
     pinned: bool,
     generation: u64,
 }
-pub fn sync(d: &Desk) {
+/// The line at this moment of the song.
+fn line_at(lines: &[SungLine], ms: u64) -> Option<&SungLine> {
+    let n = lines.partition_point(|l| l.from <= ms).checked_sub(1)?;
+    lines.get(n).filter(|l| ms < l.until && !l.words.is_empty())
+}
+/// A line in the small card.
+#[derive(Clone, Copy)]
+struct Verse<'a> {
+    line: &'a SungLine,
+    ms: u64,
+}
+/// One step of a motion that takes `seconds`, towards 1 if `on`.
+fn step(at: f32, on: bool, dt: f32, seconds: f32, reduce: bool) -> f32 {
+    match (reduce, on) {
+        (true, _) => on as u8 as f32,
+        (_, true) => (at + dt / seconds).min(1.),
+        _ => (at - dt / seconds).max(0.),
+    }
+}
+fn smooth(t: f32) -> f32 {
+    t * t * (3. - 2. * t)
+}
+pub fn sync(d: &Desk, lines: Arc<Vec<SungLine>>) {
     let a = &d.audio;
     let mut s = STATE.lock().unwrap();
     let Some(t) = a
@@ -87,6 +111,7 @@ pub fn sync(d: &Desk) {
         return;
     };
     s.missing = None;
+    s.lines = lines;
     let playing = a.is_playing();
     if s.position != a.position_ms || s.playing != playing || s.uri != t.uri {
         s.position = a.position_ms;
@@ -176,6 +201,7 @@ pub fn stop() {
     state.generation += 1;
     state.enabled = false;
     state.changes = None;
+    state.lines = Default::default();
 }
 fn seek_ms(x: f32, duration: u64) -> u64 {
     (((x - BAR_LEFT) / BAR_WIDTH).clamp(0., 1.) * duration as f32).round() as u64
@@ -284,6 +310,9 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
         let mut drag = None;
         let mut expanded_until = start;
         let mut phase = if song.pinned { 0_f32 } else { 1. };
+        // How far the small card is open for a line, and for its translation.
+        let (mut wide, mut tall) = (0_f32, 0_f32);
+        let mut sung = None;
         let mut previous = start;
         let mut last_y = i32::MIN;
         let mut last_playing = false;
@@ -291,7 +320,7 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
         while GetForegroundWindow() == front
             && SHQueryUserNotificationState().ok() == Some(QUNS_ACCEPTS_NOTIFICATIONS)
         {
-            let (playing, position) = {
+            let (playing, position, lines) = {
                 let s = STATE.lock().unwrap();
                 if s.generation != song.generation {
                     let Some(next) = changes.try_iter().last() else {
@@ -316,7 +345,7 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 } else {
                     0
                 };
-                (s.playing, (s.position + elapsed).min(song.duration))
+                (s.playing, (s.position + elapsed).min(song.duration), s.lines.clone())
             };
             let now = Instant::now();
             let mut pt = POINT::default();
@@ -342,7 +371,13 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
             } else {
                 (phase + dt / 0.36).min(1.)
             };
-            if old_phase != phase {
+            let line = line_at(&lines, position).filter(|_| song.pinned);
+            let old_shape = (wide, tall);
+            wide = step(wide, line.is_some(), dt, 0.30, song.reduce);
+            tall = step(tall, line.is_some_and(|l| !l.below.is_empty()), dt, 0.24, song.reduce);
+            let from = line.map(|l| l.from);
+            if old_phase != phase || old_shape != (wide, tall) || sung != from {
+                sung = from;
                 next_frame = now;
             }
             let expanded = phase >= 0.95;
@@ -442,8 +477,9 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
             let redraw =
                 first || now >= next_frame || hover != last_hover || playing != last_playing;
             if redraw {
-                canvas.expansion = phase * phase * (3. - 2. * phase);
-                if old_phase != phase {
+                canvas.expansion = smooth(phase);
+                (canvas.wide, canvas.tall) = (smooth(wide), smooth(tall));
+                if old_phase != phase || old_shape != (wide, tall) {
                     canvas.base.clear();
                 }
                 canvas.render(
@@ -453,11 +489,16 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                     playing,
                     hover,
                     age,
+                    line.map(|line| Verse { line, ms: position }),
                 );
                 last_hover = hover;
                 last_playing = playing;
                 next_frame =
-                    now + Duration::from_millis(if playing && !song.reduce { 100 } else { 500 });
+                    now + Duration::from_millis(match (playing && !song.reduce, line) {
+                        (true, Some(_)) => 33,
+                        (true, None) => 100,
+                        _ => 500,
+                    });
             }
             if redraw || alpha != last_alpha || y != last_y {
                 last_y = y;
@@ -488,7 +529,7 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                 first = false;
             }
-            let idle = compact && phase == 0. && age > 0.4;
+            let idle = compact && phase == 0. && age > 0.4 && (line.is_none() || !playing) && (wide == 0. || wide == 1.);
             std::thread::sleep(Duration::from_millis(if idle { 45 } else { 16 }));
         }
         let _ = DestroyWindow(hwnd);
@@ -506,6 +547,9 @@ struct Canvas {
     base: Vec<u32>,
     with_art: bool,
     expansion: f32,
+    /// From 0 to 1, how far the small card is open for a line and for a second one below it.
+    wide: f32,
+    tall: f32,
 }
 impl Drop for Canvas {
     fn drop(&mut self) {
@@ -566,6 +610,8 @@ impl Canvas {
                 base: Vec::new(),
                 with_art: false,
                 expansion: 1.,
+                wide: 0.,
+                tall: 0.,
             })
         }
     }
@@ -611,6 +657,44 @@ impl Canvas {
             let _ = DeleteObject(font.into());
         }
     }
+    /// Half the width and half the height of the card.
+    fn half(&self) -> (f32, f32) {
+        let k = self.expansion;
+        (85. + 111. * (k + (1. - k) * self.wide), 25. + 74. * k + 10. * self.tall * (1. - k))
+    }
+    /// A line of the lyrics. One that is too long moves along while it is sung, unless it is to be `still`.
+    fn sung(&self, s: &str, rect: [f32; 4], size: f32, bold: bool, shade: u8, part: f32, still: bool) {
+        let [left, top, right, bottom] = rect.map(|v| (v * self.scale).round() as i32);
+        let rtl = s.chars().find(|c| c.is_alphabetic()).is_some_and(|c| ('\u{590}'..='\u{8ff}').contains(&c));
+        let mut words: Vec<u16> = s.encode_utf16().collect();
+        let style = DT_SINGLELINE | DT_NOPREFIX | if rtl { DT_RTLREADING } else { DT_LEFT };
+        unsafe {
+            let saved = SaveDC(self.dc);
+            let font = CreateFontW(-(size * self.scale).round() as i32, 0, 0, 0, if bold { 650 } else { 450 }, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, 0, w!("Segoe UI"));
+            SelectObject(self.dc, font.into());
+            SetTextColor(self.dc, COLORREF(u32::from_le_bytes([shade, shade, shade, 0])));
+            let mut all = RECT::default();
+            DrawTextW(self.dc, &mut words, &mut all, style | DT_CALCRECT);
+            let over = all.right - all.left - (right - left);
+            let mut place = RECT { left, top, right, bottom };
+            let mut style = style | DT_VCENTER;
+            if over <= 0 || still {
+                style |= DT_END_ELLIPSIS;
+                if rtl {
+                    style |= DT_RIGHT
+                }
+            } else {
+                IntersectClipRect(self.dc, left, top, right, bottom);
+                // It rests at its beginning and at its end.
+                let gone = (over as f32 * smooth(((part - 0.15) / 0.65).clamp(0., 1.))).round() as i32;
+                place.left = left - if rtl { over - gone } else { gone };
+                place.right = place.left + all.right - all.left
+            }
+            DrawTextW(self.dc, &mut words, &mut place, style);
+            RestoreDC(self.dc, saved);
+            let _ = DeleteObject(font.into());
+        }
+    }
     fn background(&mut self, art: Option<&image::RgbImage>) {
         let tint = art
             .map(|pic| {
@@ -621,10 +705,9 @@ impl Canvas {
             .unwrap_or([115, 93, 185]);
         self.base.clear();
         let k = self.expansion;
-        let half_w = 85. + 111. * k;
-        let half_h = 25. + 74. * k;
-        let cx = 145. - 78. * k;
-        let cy = 32. + 28. * k;
+        let (half_w, half_h) = self.half();
+        let cx = 230. - half_w + 33. * k;
+        let cy = 32. + 28. * k + 10. * self.tall * (1. - k);
         let side = 17. + 18. * k;
         for j in 0..self.size.cy {
             for i in 0..self.size.cx {
@@ -680,6 +763,7 @@ impl Canvas {
         playing: bool,
         hover: Option<Command>,
         age: f32,
+        verse: Option<Verse>,
     ) {
         if self.base.is_empty() || self.with_art != art.is_some() {
             self.background(art)
@@ -696,8 +780,27 @@ impl Canvas {
         let controls_y = 170. - lift;
         let offset = inset.round() as i32;
         let line = bar_y.round() as i32;
+        let (half_w, half_h) = self.half();
+        // How far the small card reaches further than without a line.
+        let more = half_w - 85. - 111. * k;
+        let lower = half_h - 25. - 74. * k;
         if k < 0.3 && art.is_none() {
-            self.text("♫", [136, 14, 163, 50], 21., true, 0xffffff, false);
+            let (x, y) = (more.round() as i32, lower.round() as i32);
+            self.text("♫", [136 - x, 14 + y, 163 - x, 50 + y], 21., true, 0xffffff, false);
+        }
+        if let Some(Verse { line, ms }) = verse.filter(|_| k < 0.3 && self.wide > 0.6) {
+            let since = ms.saturating_sub(line.from) as f32;
+            let part = since / line.until.saturating_sub(line.from).max(1) as f32;
+            // It rises to its place and lights up.
+            let come = if song.reduce { 1. } else { smooth((since / 220.).min(1.)) };
+            let seen = come * (1. - k / 0.3) * ((self.wide - 0.6) / 0.4).min(1.);
+            let shade = |full: f32| (64. + (full - 64.) * seen) as u8;
+            let (left, right, y) = (258. - half_w, 146. + half_w, 7. + half_h + (1. - come) * 5.);
+            let up = 13. * self.tall;
+            self.sung(&line.words, [left, y - up - 16., right, y - up + 16.], 22., true, shade(255.), part, song.reduce);
+            if !line.below.is_empty() && self.tall > 0.6 {
+                self.sung(&line.below, [left, y + 2., right, y + 28.], 17., false, shade(200.), part, song.reduce);
+            }
         }
         if reveal > 0. {
             self.text(
@@ -790,8 +893,8 @@ impl Canvas {
                 2.
             };
             pill(
-                243. + 102. * k + 6. * n as f32,
-                32. + 28. * k,
+                243. + 102. * k + more + 6. * n as f32,
+                32. + 28. * k + lower,
                 1.8,
                 height * (0.75 + 0.25 * k),
                 1.8,
@@ -911,7 +1014,7 @@ fn render_card() {
                 canvas.base.clear();
             }
             canvas.expansion = k;
-            canvas.render(&song, Some(&art), 42000 + i * 1000 / 30, true, None, age);
+            canvas.render(&song, Some(&art), 42000 + i * 1000 / 30, true, None, age, None);
             let data = unsafe { std::slice::from_raw_parts(canvas.bits, canvas.base.len()) };
             let enter = 1. - (1. - age / 0.38).clamp(0., 1.).powi(3);
             let top = ((6. - (1. - enter) * 74.) * canvas.scale).round() as i32;
@@ -943,13 +1046,13 @@ fn render_card() {
         for k in [0., 0.5, 0.8, 1.] {
             canvas.expansion = k;
             canvas.base.clear();
-            canvas.render(&song, None, 2000, false, None, 0.);
+            canvas.render(&song, None, 2000, false, None, 0., None);
             if k == 0. {
                 let i = (118. * scale) as usize * canvas.size.cx as usize + (204. * scale) as usize;
                 assert_eq!(canvas.base[i], 0);
             }
         }
-        canvas.render(&song, Some(&art), 42000, true, None, 1.);
+        canvas.render(&song, Some(&art), 42000, true, None, 1., None);
         let data = unsafe { std::slice::from_raw_parts(canvas.bits, canvas.base.len()) };
         assert_eq!(data[0], 0);
         let center = (canvas.size.cy / 2) * canvas.size.cx + canvas.size.cx / 2;
@@ -966,6 +1069,52 @@ fn render_card() {
             .save(path)
             .unwrap();
         }
+    }
+}
+#[test]
+fn the_line_that_is_sung_is_found() {
+    let line = |from, until, words: &str| SungLine { from, until, words: words.into(), below: String::new() };
+    let lines = [line(1000, 2000, "a"), line(2000, 3000, "b"), line(9000, 9500, "c")];
+    let at = |ms| line_at(&lines, ms).map(|l| l.words.as_str());
+    assert_eq!([500, 1000, 1999, 2000, 5000, 9000, 9500].map(at), [None, Some("a"), Some("a"), Some("b"), None, Some("c"), None]);
+}
+#[test]
+fn a_line_opens_the_small_card_and_stays_inside() {
+    let song = Song { title: "Talk".into(), artist: "Yeat".into(), duration: 173000, art: None, reduce: false, size: 0, pinned: true, generation: 0 };
+    let long = "A line that is much too long for the small card and has to move along while it is sung";
+    let lines = [("Every lamp along the harbour", ""), (long, "Söylenirken kayması gereken, küçük karta sığmayacak kadar uzun bir satır, gerçekten çok uzun"), ("東京の空", "Tokyo’nun gökyüzü"), ("שלום לכולם", "Herkese merhaba")];
+    for scale in [0.5, 0.625, 1., 1.5, 2.25] {
+        let mut canvas = Canvas::new(scale).unwrap();
+        for (n, (words, below)) in lines.into_iter().enumerate() {
+            let line = SungLine { from: 1000, until: 5000, words: words.into(), below: below.into() };
+            for ms in [1000, 1100, 3000, 4999] {
+                for (k, wide) in [(0., 1.), (0., 0.7), (0.2, 1.), (1., 1.)] {
+                    (canvas.expansion, canvas.wide, canvas.tall) = (k, wide, if below.is_empty() { 0. } else { wide });
+                    canvas.base.clear();
+                    canvas.render(&song, None, ms, true, None, 1., Some(Verse { line: &line, ms }));
+                    let data = unsafe { std::slice::from_raw_parts(canvas.bits, canvas.base.len()) };
+                    // Nothing is painted where the card is not.
+                    assert!(data.iter().zip(&canvas.base).all(|(p, b)| *b != 0 || *p == 0), "{scale} {words} {ms} {k}");
+                    let width = canvas.size.cx as usize;
+                    let ink = |from: f32, to: f32| (0..canvas.base.len()).filter(|i| ((from * scale) as usize..(to * scale) as usize).contains(&(i % width)) && data[*i] != canvas.base[*i]).count();
+                    assert!(ink(90., 330.) > 0, "{scale} {words} {ms} {k}");
+                    if k == 0. && wide == 1. {
+                        assert_eq!(ink(344., 350.), 0, "the words reach the bars: {scale} {words} {ms}");
+                    }
+                    if let Some(dir) = std::env::var_os("NETHIFY_ISLAND_LYRICS").filter(|_| scale == 1.5 && k == 0. && wide == 1.) {
+                        image::RgbImage::from_fn(canvas.size.cx as u32, 130, |x, y| {
+                            let [b, g, r, a] = data[(y * canvas.size.cx as u32 + x) as usize].to_le_bytes();
+                            image::Rgb([r, g, b].map(|v| (v as u32 + 120 * (255 - a as u32) / 255).min(255) as u8))
+                        })
+                        .save(std::path::Path::new(&dir).join(format!("{n}-{ms}.png")))
+                        .unwrap();
+                    }
+                }
+            }
+        }
+        // Without a line it is as small as before.
+        (canvas.expansion, canvas.wide, canvas.tall) = (0., 0., 0.);
+        assert_eq!(canvas.half(), (85., 25.));
     }
 }
 fn allowed(name: &str) -> bool {

@@ -1405,7 +1405,7 @@ fn highlights_in(language: i18n::Language) -> impl Iterator<Item = &'static str>
         .take_while(|line| !line.starts_with('#'))
         .filter_map(|line| line.strip_prefix("- "))
         .filter(|line| cfg!(windows) || !line.starts_with("Windows:"))
-        .take(3)
+        .take(4)
 }
 
 /// Splits a `**Lead:** rest` bullet into a bold lead and wrapped body.
@@ -1643,7 +1643,7 @@ mod tests {
             .starts_with(&format!("# Nethify {CURRENT_VERSION}")));
         // Whoever adds a note adds it in both languages.
         let [english, turkish] = [i18n::Language::English, i18n::Language::Turkish].map(|l| highlights_in(l).collect::<Vec<_>>());
-        assert!((1..=3).contains(&english.len()));
+        assert!((1..=4).contains(&english.len()));
         assert!(english.len() == turkish.len() && english != turkish);
     }
 
