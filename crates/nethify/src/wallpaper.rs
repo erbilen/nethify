@@ -114,6 +114,16 @@ pub fn stop() {
     }
 }
 
+/// Where a test is, to tell what it waits for.
+#[cfg(test)]
+static STEP: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+#[cfg(test)]
+fn step(line: u32) {
+    STEP.store(line, Ordering::Relaxed)
+}
+#[cfg(not(test))]
+fn step(_: u32) {}
+
 /// Where the window goes: into `parent`, and below `under` if there is one.
 #[derive(Clone, Copy, PartialEq)]
 struct Place {
@@ -444,11 +454,14 @@ unsafe fn rest(time: Duration) {
 struct Screen {
     hwnd: HWND,
     area: RECT,
-    paint: Paint,
+    /// Only gone while this is dropped.
+    paint: Option<Paint>,
     drawn: Option<Instant>,
 }
 impl Drop for Screen {
     fn drop(&mut self) {
+        // What draws into the window goes before the window. The other way around it may wait for it forever.
+        self.paint = None;
         unsafe {
             let _ = DestroyWindow(self.hwnd);
         }
@@ -470,11 +483,13 @@ impl Screen {
                     SetLayeredWindowAttributes(hwnd, Default::default(), 255, LWA_ALPHA)?;
                     SetWindowPos(hwnd, Some(icons), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)?
                 }
-                let own = D2D1_HWND_RENDER_TARGET_PROPERTIES { hwnd, pixelSize: D2D_SIZE_U { width: w as u32, height: h as u32 }, presentOptions: D2D1_PRESENT_OPTIONS_NONE };
+                // `run` keeps the time, so nothing waits for a monitor, which may be off or gone.
+                step(line!());
+                let own = D2D1_HWND_RENDER_TARGET_PROPERTIES { hwnd, pixelSize: D2D_SIZE_U { width: w as u32, height: h as u32 }, presentOptions: D2D1_PRESENT_OPTIONS_IMMEDIATELY };
                 d2.CreateHwndRenderTarget(&properties(), &own)?.cast()
             };
             match target() {
-                Ok(to) => Ok(Self { hwnd, area, paint: Paint::new(to, write.clone(), w as f32, h as f32), drawn: None }),
+                Ok(to) => Ok(Self { hwnd, area, paint: Some(Paint::new(to, write.clone(), w as f32, h as f32)), drawn: None }),
                 Err(e) => {
                     let _ = DestroyWindow(hwnd);
                     Err(e)
@@ -542,26 +557,26 @@ unsafe fn run() -> windows::core::Result<()> {
             let fade = fade * fade * (3. - 2. * fade);
             let moves = s.playing && !s.still || fade < 1.;
             let (mut seen, mut failed) = (false, false);
-            for screen in &mut screens {
+            screens.retain_mut(|screen| {
                 if covered(&screen.area) {
-                    continue;
+                    return true;
                 }
                 seen = true;
                 let first = screen.drawn.is_none();
                 let gone = screen.drawn.map_or(0., |at| (now - at).as_secs_f32());
                 let shot = Shot { scene: &s, art: &art, old: old.as_ref(), fade, light, dt: gone };
-                if screen.paint.draw(&shot).is_err() {
+                if screen.paint.as_mut().is_none_or(|p| p.draw(&shot).is_err()) {
                     // The graphics card was changed or reset.
                     looked = None;
                     failed = true;
-                    let _ = DestroyWindow(screen.hwnd);
-                    continue;
+                    return false;
                 }
                 screen.drawn = Some(now);
                 if first {
                     let _ = ShowWindow(screen.hwnd, SW_SHOWNOACTIVATE);
                 }
-            }
+                true
+            });
             if fade >= 1. {
                 old = None
             }
@@ -605,24 +620,45 @@ mod tests {
     /// A window of our own stands for the desktop.
     #[test]
     fn it_opens_inside_of_a_window_and_is_drawn() {
+        // Windows of one thread can wait for each other forever, so that has an end here.
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            open_draw_and_close();
+            let _ = tx.send(());
+        });
+        if let Err(e) = rx.recv_timeout(Duration::from_secs(20)) {
+            panic!("{e}, last at line {}", STEP.load(Ordering::Relaxed))
+        }
+    }
+    fn open_draw_and_close() {
         unsafe {
             let d2: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).unwrap();
+            step(line!());
             let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).unwrap();
+            step(line!());
             let parent = CreateWindowExW(WS_EX_NOACTIVATE, w!("STATIC"), None, WS_POPUP, 0, 0, 640, 360, None, None, None, None).unwrap();
+            step(line!());
             let icons = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WS_CHILD, 0, 0, 640, 360, Some(parent), None, None, None).unwrap();
             let all = RECT { left: 0, top: 0, right: 640, bottom: 360 };
             for under in [None, Some(icons)] {
+                step(line!());
                 let mut screen = Screen::new(&d2, &write, Place { parent, under }, all).unwrap();
                 let (scene, art) = (song(vec![SungLine { from: 0, until: 20_000, words: "a".into() }]), art_of(0, None));
-                screen.paint.draw(&Shot { scene: &scene, art: &art, old: None, fade: 1., light: 0., dt: 0. }).unwrap();
+                step(line!());
+                screen.paint.as_mut().unwrap().draw(&Shot { scene: &scene, art: &art, old: None, fade: 1., light: 0., dt: 0. }).unwrap();
+                step(line!());
                 if under.is_some() {
                     assert_eq!(GetWindow(icons, GW_HWNDNEXT).unwrap(), screen.hwnd, "right below the icons");
                 }
                 let hwnd = screen.hwnd;
+                step(line!());
                 rest(Duration::from_millis(5));
+                step(line!());
                 drop(screen);
+                step(line!());
                 assert!(!IsWindow(Some(hwnd)).as_bool());
             }
+            step(line!());
             let _ = DestroyWindow(parent);
         }
     }
