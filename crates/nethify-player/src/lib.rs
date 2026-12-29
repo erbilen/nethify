@@ -1375,6 +1375,8 @@ struct Engine {
     auto_skips: u8,
     dj_levels: Vec<f32>,
     device_losses: Vec<Instant>,
+    /// Since when no output could be opened.
+    no_output: Option<Instant>,
     coming: Option<ComingSong>,
     bypassed_from: Option<String>,
     preview: Option<preview::Preview>,
@@ -1443,6 +1445,7 @@ impl Engine {
             auto_skips: 0,
             dj_levels: Vec::new(),
             device_losses: Vec::new(),
+            no_output: None,
             coming: None,
             bypassed_from: None,
             preview: None,
@@ -2243,10 +2246,11 @@ impl Engine {
         let player = match output {
             Ok(p) => p,
             Err(e) => {
-                self.fail(format!("Audio output error: {e}"));
+                self.await_output(e);
                 return;
             }
         };
+        self.no_output = None;
         let paused = std::mem::take(&mut self.pending_paused);
         if paused {
             player.pause();
@@ -3109,6 +3113,26 @@ impl Engine {
             }
             std::thread::sleep(Duration::from_millis(25));
         }
+    }
+
+    /// Between one pair of headphones and the next there may be no device for some seconds, or one that
+    /// is not ready yet. The song waits for it at its place.
+    fn await_output(&mut self, error: String) {
+        const PATIENCE: Duration = Duration::from_secs(20);
+        if self.pending.is_some() || self.stop_requested {
+            return;
+        }
+        if self.no_output.get_or_insert_with(Instant::now).elapsed() >= PATIENCE {
+            self.no_output = None;
+            self.fail(format!("Audio output error: {error}"));
+            return;
+        }
+        eprintln!("waiting for an audio output: {error}");
+        if !cfg!(test) {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        self.pending = self.state.now_playing.clone();
+        self.pending_auto = false;
     }
 
     /// Continues on the device that is there now after the output was unplugged
@@ -4266,6 +4290,30 @@ mod blends {
             .error
             .as_deref()
             .is_some_and(|e| e.contains("unrecognized cached audio")));
+    }
+
+    #[test]
+    fn a_song_waits_for_the_next_headphones_and_gives_up_at_last() {
+        let (mut engine, _tx) = engine();
+        engine.begin_track(track("a"));
+        engine.state.playing = true;
+        engine.reopen_output(42_000);
+        for _ in 0..5 {
+            let song = engine.pending.take().unwrap();
+            engine.begin_track(song);
+            engine.start_output(Err("unplugged".into()), 200_000, 2, 44_100);
+            assert!(engine.state.error.is_none() && engine.state.audio_loading);
+            assert_eq!((engine.pending.as_ref().unwrap().title.as_str(), engine.pending_seek), ("a", Some(42_000)));
+        }
+        // What was asked for meanwhile comes first.
+        engine.pending = Some(track("b"));
+        engine.start_output(Err("unplugged".into()), 200_000, 2, 44_100);
+        assert_eq!(engine.pending.take().unwrap().title, "b");
+        // Nothing was plugged in.
+        engine.no_output = Instant::now().checked_sub(Duration::from_secs(21));
+        engine.start_output(Err("unplugged".into()), 200_000, 2, 44_100);
+        assert!(engine.pending.is_none() && engine.no_output.is_none());
+        assert!(engine.state.error.as_ref().is_some_and(|e| e.contains("output")));
     }
 
     #[test]

@@ -905,6 +905,21 @@ fn silent() -> bool {
     cfg!(test) || std::env::var_os("NETHIFY_FIXTURE").is_some()
 }
 
+/// The first of these devices that says how it wants to be played on.
+fn first_working<D, C, E: std::fmt::Display>(
+    devices: impl Iterator<Item = D>,
+    ask: impl Fn(&D) -> Result<C, E>,
+) -> Result<(D, C), String> {
+    let mut why = "audio output device unavailable".to_owned();
+    for device in devices {
+        match ask(&device) {
+            Ok(config) => return Ok((device, config)),
+            Err(e) => why = format!("default output config: {e}"),
+        }
+    }
+    Err(why)
+}
+
 /// Something that can take the sound.
 enum Output {
     #[cfg(any(test, feature = "lab"))]
@@ -942,16 +957,16 @@ impl Output {
             }
         }
         let host = cpal::default_host();
-        // A chosen device that is unplugged must not leave the player silent.
-        let device = id
+        let chosen = id
             .and_then(|raw| raw.parse().ok())
-            .and_then(|id| host.device_by_id(&id))
-            .or_else(|| host.default_output_device())
-            .ok_or("audio output device unavailable")?;
-        let mut config = device
-            .default_output_config()
-            .map_err(|e| format!("default output config: {e}"))?
-            .config();
+            .and_then(|id| host.device_by_id(&id));
+        // A chosen device that is unplugged must not leave the player silent. While it goes it can still
+        // be in the list, and only says that it is gone when it is asked.
+        #[allow(unused_mut)]
+        let (device, mut config) = first_working(
+            [chosen, host.default_output_device()].into_iter().flatten(),
+            |device| device.default_output_config().map(|c| c.config()),
+        )?;
         #[cfg(target_os = "windows")]
         {
             // Shared-mode WASAPI otherwise queues only one device period (~10 ms). Extra
@@ -1969,6 +1984,15 @@ mod clicks {
         // Another song begins at its own place.
         heard.took(48 * 5, 480, start + ms(10), Some(ms(90)), 48_000);
         assert_eq!(heard.frame(start + ms(20), 48_000), 48 * 5);
+    }
+
+    #[test]
+    fn a_chosen_device_that_just_went_leaves_the_sound_to_the_default_one() {
+        let ask = |d: &&str| if *d == "gone" { Err("unplugged") } else { Ok(48_000) };
+        assert_eq!(first_working(["chosen", "default"].into_iter(), ask), Ok(("chosen", 48_000)));
+        assert_eq!(first_working(["gone", "default"].into_iter(), ask), Ok(("default", 48_000)));
+        assert!(first_working(["gone"].into_iter(), ask).unwrap_err().contains("output"));
+        assert!(first_working([].into_iter(), ask).unwrap_err().contains("output"));
     }
 
     #[test]
