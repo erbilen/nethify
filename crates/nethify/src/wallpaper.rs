@@ -594,7 +594,7 @@ unsafe fn run() -> windows::core::Result<()> {
                 (true, false) => 250,
                 // Nobody sees it.
                 _ => 400,
-            }))
+            }));
         }
         screens.clear();
         if let Some(p) = place {
