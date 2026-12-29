@@ -1987,7 +1987,6 @@ impl Desk {
                 self.save()
             }
         }
-        self.ambient_options(ui);
         #[cfg(any(windows, feature = "lab"))]
         self.game_options(ui);
         self.obs_options(ui);
@@ -2273,6 +2272,15 @@ impl Desk {
     pub fn setting_of(&self, ui: &mut Ui, label: &str, words: &[&str]) -> Option<Rect> {
         let size = choice_width(ui, words);
         self.setting_with(ui, label, size)
+    }
+    /// Whether the search leaves a line with this label.
+    pub fn setting_shown(&self, label: &str) -> bool {
+        let query = self.v.settings_query.trim();
+        let hit = query.is_empty() || settings_hit(query, label);
+        if hit && !query.is_empty() {
+            settings_mark()
+        }
+        hit
     }
     /// A line with a control of width `size` at its end. A label without enough room wraps. `None`
     /// when the search hides the line: its control must not be there for the keyboard either.

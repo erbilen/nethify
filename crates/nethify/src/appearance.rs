@@ -157,47 +157,70 @@ fn pet_preview(ui: &mut Ui, at: Rect, picture: &pets::Picture) {
 
 #[cfg(any(windows, feature = "lab"))]
 impl Desk {
-    /// The look of the island and the animals next to it.
-    fn island_style(&mut self, ui: &mut Ui) {
+    /// Everything about the island under one title, a line with a short name for each choice.
+    fn island_options(&mut self, ui: &mut Ui) {
         let turkish = i18n::current() == Language::Turkish;
-        let before = (self.extra.island_look, self.extra.pets, self.extra.cat, self.extra.dog);
+        let searching = !self.v.settings_query.trim().is_empty();
+        // What the search finds stands alone, so there the names are longer.
+        let name = |english: &'static str, turkish: &'static str| {
+            let s = said(english, turkish);
+            if searching { format!("Dynamic Island: {s}") } else { s.to_owned() }
+        };
+        if !searching {
+            library::group(ui, "Dynamic Island")
+        }
+        if self.setting_switch(ui, &if searching { "Dynamic Island".to_owned() } else { name("Show", "Göster") }, self.extra.island) {
+            self.extra.island ^= true;
+            self.save()
+        }
+        if !self.extra.island {
+            return;
+        }
+        let state = |e: &Extras| (e.island_pinned, e.no_island_lyrics, e.island_size, e.island_look, e.pets, e.cat, e.dog);
+        let before = state(&self.extra);
+        let choose = |d: &Desk, ui: &mut Ui, key: &'static str, label: &str, words: &[&str], now: usize| {
+            let b = d.setting_of(ui, label, words)?;
+            let mut at = now;
+            ui.in_rect(key, b, |ui| ui.add(Segmented::new(&mut at, words).width(b.width()))).changed().then_some(at)
+        };
+        let modes = if turkish { ["Geçici", "Sürekli"] } else { ["Temporary", "Always on"] };
+        if let Some(n) = choose(self, ui, "island-mode", &name("Mode", "Mod"), &modes, self.extra.island_pinned as usize) {
+            self.extra.island_pinned = n == 1
+        }
         let looks = if turkish { ["Cam", "Gece", "Kapak", "Piksel", "Neon"] } else { ["Glass", "Midnight", "Cover", "Pixel", "Neon"] };
-        if let Some(b) = self.setting_of(ui, said("Dynamic Island look", "Dynamic Island tarzı"), &looks) {
-            let mut at = IslandLook::ALL.iter().position(|l| *l == self.extra.island_look).unwrap_or(0);
-            if ui.in_rect("island-look", b, |ui| ui.add(Segmented::new(&mut at, &looks).width(b.width()))).changed() {
-                self.extra.island_look = IslandLook::ALL[at]
-            }
+        let now = IslandLook::ALL.iter().position(|l| *l == self.extra.island_look).unwrap_or(0);
+        if let Some(n) = choose(self, ui, "island-look", &name("Look", "Tarz"), &looks, now) {
+            self.extra.island_look = IslandLook::ALL[n]
+        }
+        let sizes = ISLAND_SIZES.map(|n| if turkish { format!("%{n}") } else { format!("{n}%") });
+        if let Some(n) = choose(self, ui, "island-size", &name("Size", "Boyut"), &sizes.each_ref().map(String::as_str), island_size_index(self.extra.island_size)) {
+            self.extra.island_size = Some(ISLAND_SIZES[n])
+        }
+        // Only the card that stays has room for them.
+        if self.extra.island_pinned && self.setting_switch(ui, &name("Lyrics", "Şarkı sözleri"), !self.extra.no_island_lyrics) {
+            self.extra.no_island_lyrics ^= true
         }
         let names = if turkish { ["Yok", "Kedi", "Köpek", "İkisi"] } else { ["None", "Cat", "Dog", "Both"] };
-        if let Some(b) = self.setting_of(ui, said("Pixel pets", "Piksel hayvanlar"), &names) {
-            let mut at = Pets::ALL.iter().position(|p| *p == self.extra.pets).unwrap_or(0);
-            if ui.in_rect("island-pets", b, |ui| ui.add(Segmented::new(&mut at, &names).width(b.width()))).changed() {
-                self.extra.pets = Pets::ALL[at]
-            }
+        let now = Pets::ALL.iter().position(|p| *p == self.extra.pets).unwrap_or(0);
+        if let Some(n) = choose(self, ui, "island-pets", &name("Pixel pets", "Piksel hayvanlar"), &names, now) {
+            self.extra.pets = Pets::ALL[n]
         }
-        self.say(ui, said(
-            "They stand next to the island, dance to the music, wag their tails and fall asleep when it is quiet.",
-            "Adanın yanında durur, müzikle dans eder, kuyruk sallar ve sessizlikte uyurlar.",
-        ));
         let here: Vec<Pet> = self.extra.pets.sides().into_iter().flatten().collect();
         for &pet in &here {
             let mut coat = if pet == Pet::Cat { self.extra.cat } else { self.extra.dog };
-            let (breed, fur) = match pet {
-                Pet::Cat => (said("Cat breed", "Kedinin cinsi"), said("Cat color", "Kedinin rengi")),
-                Pet::Dog => (said("Dog breed", "Köpeğin cinsi"), said("Dog color", "Köpeğin rengi")),
-            };
-            let breeds = pet.breeds(turkish);
-            if let Some(b) = self.setting_of(ui, breed, &breeds) {
-                let mut at = coat.breed.min(breeds.len() - 1);
-                if ui.in_rect(breed, b, |ui| ui.add(Segmented::new(&mut at, &breeds).width(b.width()))).changed() {
-                    coat.breed = at
+            let label = if pet == Pet::Cat { name("Cat", "Kedi") } else { name("Dog", "Köpek") };
+            // The breed and the color share a line.
+            if let Some(b) = self.setting(ui, &label) {
+                let half = (b.width() - 8.) * 0.5;
+                let mut pick = |key: &str, x: f32, names: &[&str], now: usize| {
+                    let mut at = if now < names.len() { now } else { 0 };
+                    ui.in_rect((key, &label), sub(b, x, 0., half, b.height()), |ui| ComboBox::new(&mut at, names).width(half).show(ui)).then_some(at)
+                };
+                if let Some(n) = pick("breed", 0., &pet.breeds(turkish), coat.breed) {
+                    coat.breed = n
                 }
-            }
-            if let Some(b) = self.setting(ui, fur) {
-                let names = pets::furs(turkish);
-                let mut at = if coat.fur < names.len() { coat.fur } else { 0 };
-                if ui.in_rect(fur, b, |ui| ComboBox::new(&mut at, &names).width(b.width()).show(ui)) {
-                    coat.fur = at
+                if let Some(n) = pick("fur", half + 8., &pets::furs(turkish), coat.fur) {
+                    coat.fur = n
                 }
             }
             *(if pet == Pet::Cat { &mut self.extra.cat } else { &mut self.extra.dog }) = coat
@@ -218,7 +241,7 @@ impl Desk {
                 ui.ctx.request_repaint_after(Duration::from_millis(80))
             }
         }
-        if before != (self.extra.island_look, self.extra.pets, self.extra.cat, self.extra.dog) {
+        if before != state(&self.extra) {
             self.save()
         }
     }
@@ -253,6 +276,9 @@ impl Desk {
             ui.space(18.);
             section_title(ui, tr("For every theme"));
             self.look_of_all(ui);
+            #[cfg(any(windows, feature = "lab"))]
+            self.island_options(ui);
+            self.ambient_options(ui);
             ui.space(18.);
             section_title(ui, tr("Performance"));
             self.performance(ui)
@@ -265,6 +291,9 @@ impl Desk {
         self.theme_settings(ui);
         self.shape_editor(ui, self.extra.skin.unwrap_or_default());
         self.look_of_all(ui);
+        #[cfg(any(windows, feature = "lab"))]
+        self.island_options(ui);
+        self.ambient_options(ui);
         self.performance(ui)
     }
     fn theme_settings(&mut self, ui: &mut Ui) {
@@ -357,52 +386,6 @@ impl Desk {
                 self.save()
             }
             self.say(ui, tr("The light follows the bass and takes two colors from the cover. Uses a little more power."))
-        }
-        #[cfg(windows)]
-        if self.setting_switch(ui, "Dynamic Island", self.extra.island) {
-            self.extra.island ^= true;
-            self.save()
-        }
-        #[cfg(windows)]
-        if self.extra.island {
-            let (label, modes) = match i18n::current() {
-                i18n::Language::Turkish => ("Dynamic Island görünümü", ["Geçici", "Sürekli"]),
-                _ => ("Dynamic Island mode", ["Temporary", "Always on"]),
-            };
-            if let Some(b) = self.setting_of(ui, label, &modes) {
-                let mut mode = usize::from(self.extra.island_pinned);
-                if ui.in_rect("island-mode", b, |ui| ui.add(Segmented::new(&mut mode, &modes).width(b.width()))).changed() {
-                    self.extra.island_pinned = mode == 1;
-                    self.save()
-                }
-            }
-            let turkish = i18n::current() == i18n::Language::Turkish;
-            if self.extra.island_pinned {
-                let label = if turkish { "Dynamic Island’da şarkı sözleri" } else { "Lyrics in Dynamic Island" };
-                if self.setting_switch(ui, label, !self.extra.no_island_lyrics) {
-                    self.extra.no_island_lyrics ^= true;
-                    self.save()
-                }
-                self.say(ui, if turkish { "Söylenen satır küçük kartta görünür." } else { "Shows the line that is sung in the compact card." })
-            }
-            let size_label = if turkish { "Dynamic Island boyutu" } else { "Dynamic Island size" };
-            let sizes = island::SIZES.map(|n| if turkish { format!("%{n}") } else { format!("{n}%") });
-            let labels = sizes.each_ref().map(String::as_str);
-            if let Some(b) = self.setting_of(ui, size_label, &labels) {
-                let mut selected = island::size_index(self.extra.island_size);
-                if ui.in_rect("island-size", b, |ui| ui.add(Segmented::new(&mut selected, &labels).width(b.width()))).changed() {
-                    self.extra.island_size = Some(island::SIZES[selected]);
-                    self.save()
-                }
-            }
-            self.say(ui, match i18n::current() {
-                i18n::Language::Turkish => "Sürekli modda küçük kartın üzerine gelerek oynatıcıyı aç. Her iki mod da oyunlarda ve tanınmayan uygulamalarda gizlenir.",
-                _ => "In Always on mode, hover over the compact card to show controls. Both modes hide in games and unknown apps.",
-            });
-        }
-        #[cfg(any(windows, feature = "lab"))]
-        if self.extra.island {
-            self.island_style(ui)
         }
         if self.setting_switch(ui, tr("Library as covers only"), self.extra.compact) {
             let next = !self.extra.compact;

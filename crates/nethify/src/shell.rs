@@ -322,7 +322,7 @@ impl Desk {
         self.lab_keys(ctx);
         if self.v.ambient.is_some() {
             self.apply_look(ctx);
-            if self.ambient(ctx) {
+            if self.ambient(ctx, g) {
                 return;
             }
         }

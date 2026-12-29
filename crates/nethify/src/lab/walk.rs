@@ -10197,6 +10197,22 @@ async fn ambient_screen() {
         w.wait().await;
         w.save(&format!("ambient-{n}-after"));
     }
+    // One that stays is only closed by a click or Escape.
+    for click in [true, false] {
+        let mut w = Walk::playing((1200, 800)).await;
+        w.desk().extra.ambient_stays = true;
+        let Walk { host, app, .. } = &mut w;
+        app.0.open_ambient(&mut host.ctx);
+        w.frames(120);
+        w.at(vec2(300., 300.));
+        w.at(vec2(500., 400.));
+        w.tap(Key::Space);
+        w.frames(3);
+        assert!(w.desk().v.ambient.is_some());
+        if click { w.press(vec2(500., 400.)) } else { w.tap(Key::Escape) }
+        w.frames(3);
+        assert!(w.desk().v.ambient.is_none());
+    }
     // It comes by itself, but only while music plays.
     let mut w = Walk::playing((1200, 800)).await;
     w.desk().extra.ambient = true;
@@ -10229,12 +10245,10 @@ async fn new_settings() {
         d.pretend_games(&["minecraft.exe"]);
         let turkish = language == Language::Turkish;
         w.go(Route::Settings).await;
-        w.scroll_to(if turkish { "Boştayken ortam ekranı" } else { "Ambient screen when idle" }, 120.).await;
-        w.save(&format!("settings-new-{tag}"));
         w.scroll_to(if turkish { "Adresi kopyala" } else { "Copy address" }, 500.).await;
         w.save(&format!("settings-obs-{tag}"));
         w.adjust().await;
-        w.scroll_to(if turkish { "Piksel" } else { "Pixel" }, 200.).await;
+        w.scroll_to(if turkish { "Göster" } else { "Show" }, 160.).await;
         w.save(&format!("settings-island-{tag}"));
         i18n::set(Language::English);
     }

@@ -1,5 +1,5 @@
 //! Non-activating Windows now-playing card. Only the UI thread dispatches playback.
-use crate::model::IslandLook;
+use crate::model::{island_size_index as size_index, IslandLook, ISLAND_SIZES as SIZES};
 use crate::pets::{self, Coat, Pet, Pets};
 use super::{
     cover_cache, duck, media,
@@ -27,12 +27,6 @@ use windows::{
 const W: i32 = 408;
 const H: i32 = 218;
 const CARD_SCALE: f32 = 0.5;
-pub const SIZES: [u16; 4] = [100, 110, 125, 150];
-
-pub fn size_index(saved: Option<u16>) -> usize {
-    SIZES.iter().position(|&size| Some(size) == saved).unwrap_or(0)
-}
-
 fn card_scale(dpi: u32, size: usize) -> f32 {
     (dpi as f32 / 96.).clamp(1., 3.) * CARD_SCALE * SIZES[size] as f32 / 100.
 }

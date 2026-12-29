@@ -680,7 +680,10 @@ impl Desk {
     }
     pub fn shutdown(&mut self, ctx: &mut Context) {
         #[cfg(windows)]
-        island::stop();
+        {
+            island::stop();
+            wallpaper::stop()
+        }
         // Signing out stops playback but keeps the listening position for the
         // same account, just like closing and reopening the app.
         self.save();
@@ -1690,6 +1693,7 @@ impl Desk {
         self.sync_obs(&lines);
         #[cfg(windows)]
         {
+            wallpaper::sync(self, lines.clone());
             let lines = if self.island_sings() { lines } else { Default::default() };
             island::sync(self, lines)
         }

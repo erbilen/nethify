@@ -89,7 +89,7 @@ impl Desk {
     }
     /// Whether something outside of the window's own lyrics shows the line that is sung.
     pub fn sings(&self) -> bool {
-        self.island_sings() || self.extra.obs && !self.extra.obs_no_lyrics || self.v.ambient.is_some()
+        self.island_sings() || self.extra.obs && !self.extra.obs_no_lyrics || self.v.ambient.is_some() || cfg!(windows) && self.extra.wallpaper
     }
     /// What the island, the page for OBS and the ambient screen sing along. Asks for the lyrics of the song if they are not there yet.
     pub fn sung_lines(&mut self) -> Arc<Vec<SungLine>> {

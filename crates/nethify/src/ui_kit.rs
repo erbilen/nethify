@@ -1688,6 +1688,8 @@ struct ImageEntry {
     avg: u32,
     /// The color of its left half, and of the right one.
     sides: [u32; 2],
+    /// Its two strongest colors.
+    strongest: [u32; 2],
     born: f64,
     loaded: f64,
     seen: u64,
@@ -1998,6 +2000,7 @@ impl Art {
                 bytes: size,
                 blur: ctx.add_image(edge, edge, backdrop),
                 sides: sides(&bytes, w as usize),
+                strongest: aura::dominant(bytes.chunks_exact(4).step_by((bytes.len() / 4 / 4096).max(1) | 1).map(|p| [p[0], p[1], p[2]])),
                 id: ctx.add_image(w, h, bytes),
                 before: None,
                 avg,
@@ -2151,6 +2154,10 @@ impl Art {
     }
     pub fn sides(&self, art: &ImageSet) -> Option<[u32; 2]> {
         urls(art).find_map(|u| self.images.get(&*u).map(|i| i.sides))
+    }
+    /// The two strongest colors.
+    pub fn strongest(&self, art: &ImageSet) -> Option<[u32; 2]> {
+        urls(art).find_map(|u| self.images.get(&*u).map(|i| i.strongest))
     }
     pub fn color(&self, art: &ImageSet) -> Option<u32> {
         urls(art).find_map(|u| self.images.get(&*u).map(|i| i.avg))

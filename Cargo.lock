@@ -2040,7 +2040,7 @@ dependencies = [
 
 [[package]]
 name = "nethify"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "base64 0.22.1",
  "block2 0.6.2",
@@ -2048,6 +2048,8 @@ dependencies = [
  "futures-util",
  "image",
  "libc",
+ "nethify-core",
+ "nethify-player",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -2058,18 +2060,82 @@ dependencies = [
  "ring",
  "rust-glass",
  "rust_h264",
- "nethify-core",
- "nethify-player",
  "serde",
  "serde_json",
  "tokio",
  "tokio-tungstenite",
  "uuid",
  "windows",
+ "windows-numerics",
  "windows-registry",
  "winresource",
  "x11rb",
  "zbus",
+]
+
+[[package]]
+name = "nethify-audio"
+version = "0.2.2"
+dependencies = [
+ "claxon",
+ "cpal",
+ "futures",
+ "lewton",
+ "libc",
+ "pulseaudio",
+ "serde",
+ "symphonia",
+]
+
+[[package]]
+name = "nethify-cli"
+version = "0.2.2"
+dependencies = [
+ "nethify-audio",
+ "nethify-core",
+ "nethify-player",
+ "nethify-proto",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "nethify-core"
+version = "0.2.2"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "nethify-audio",
+ "nethify-proto",
+ "quick-xml",
+ "reqwest",
+ "ring",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "windows-sys 0.61.2",
+ "zeroize",
+]
+
+[[package]]
+name = "nethify-player"
+version = "0.2.2"
+dependencies = [
+ "nethify-audio",
+ "nethify-core",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "nethify-proto"
+version = "0.2.2"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3204,71 +3270,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92"
 dependencies = [
  "semver",
-]
-
-[[package]]
-name = "nethify-audio"
-version = "0.2.2"
-dependencies = [
- "claxon",
- "cpal",
- "futures",
- "lewton",
- "libc",
- "pulseaudio",
- "serde",
- "symphonia",
-]
-
-[[package]]
-name = "nethify-cli"
-version = "0.2.2"
-dependencies = [
- "nethify-audio",
- "nethify-core",
- "nethify-player",
- "nethify-proto",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "nethify-core"
-version = "0.2.2"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "quick-xml",
- "reqwest",
- "ring",
- "nethify-audio",
- "nethify-proto",
- "security-framework",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "windows-sys 0.61.2",
- "zeroize",
-]
-
-[[package]]
-name = "nethify-player"
-version = "0.2.2"
-dependencies = [
- "nethify-audio",
- "nethify-core",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "nethify-proto"
-version = "0.2.2"
-dependencies = [
- "serde",
- "serde_json",
 ]
 
 [[package]]

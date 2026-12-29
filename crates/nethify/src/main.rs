@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod ambient;
 mod appearance;
+mod aura;
 mod apple;
 mod apple_devices;
 mod artist_modal;
@@ -22,6 +23,8 @@ mod dj;
 mod duck;
 #[cfg(windows)]
 mod island;
+#[cfg(windows)]
+mod wallpaper;
 mod equalizer;
 mod feed;
 mod friends;

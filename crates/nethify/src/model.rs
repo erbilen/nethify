@@ -970,6 +970,10 @@ pub struct Extras {
     /// The clock and the song on the whole screen when nobody is there, after so many minutes.
     pub ambient: bool,
     pub ambient_minutes: Option<u16>,
+    /// It stays until it is clicked, also when somebody is back.
+    pub ambient_stays: bool,
+    /// The song is the wallpaper of the desktop, see [`wallpaper`].
+    pub wallpaper: bool,
     /// What changes while a game runs, and how it was before the one that runs now.
     pub games: Vec<game::GameProfile>,
     pub game_before: Option<game::Before>,
@@ -986,6 +990,14 @@ pub struct Extras {
     #[serde(default)]
     pub download_dir: Option<String>,
 }
+/// Sizes of the Dynamic Island in percent.
+#[cfg(any(windows, feature = "lab"))]
+pub const ISLAND_SIZES: [u16; 4] = [100, 110, 125, 150];
+#[cfg(any(windows, feature = "lab"))]
+pub fn island_size_index(saved: Option<u16>) -> usize {
+    ISLAND_SIZES.iter().position(|&size| Some(size) == saved).unwrap_or(0)
+}
+
 /// Shape, color and motion of the Dynamic Island.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum IslandLook {

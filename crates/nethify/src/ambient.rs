@@ -3,7 +3,7 @@ use super::*;
 use rust_glass::geometry::smoothstep;
 use verse::SungLine;
 
-pub const MINUTES: [u16; 4] = [2, 5, 10, 15];
+pub const MINUTES: std::ops::RangeInclusive<u16> = 1..=60;
 /// Input right after it came may still belong to what opened it, or to the window that came to the front.
 const GRACE: f64 = 1.5;
 
@@ -18,7 +18,7 @@ pub struct Ambient {
     line: (String, String, f64),
 }
 pub fn minutes(saved: Option<u16>) -> u16 {
-    saved.filter(|m| MINUTES.contains(m)).unwrap_or(5)
+    saved.filter(|m| MINUTES.contains(m)).unwrap_or(2)
 }
 /// How long nobody has touched the computer. Elsewhere than on Windows only this window is known.
 #[cfg(windows)]
@@ -125,6 +125,7 @@ impl Desk {
     }
     /// Whether somebody is back.
     fn ambient_ends(&mut self, ctx: &Context) -> bool {
+        let stays = self.extra.ambient_stays;
         let Some(a) = &mut self.v.ambient else { return false };
         let i = &ctx.input;
         if i.keys.iter().any(|k| k.0 == Key::Escape) {
@@ -134,6 +135,9 @@ impl Desk {
             a.pointer = i.pointer;
             a.focused = i.focused;
             return false;
+        }
+        if stays {
+            return i.pressed;
         }
         // A table that shakes moves the mouse by a pixel or two.
         let moved = match (a.pointer, i.pointer) {
@@ -149,7 +153,7 @@ impl Desk {
         moved || left || i.pressed || i.secondary_clicked || i.scroll != Vec2::ZERO || !i.keys.is_empty() || !i.focused && idle().is_some_and(|d| d < Duration::from_millis(500))
     }
     /// Draws it instead of everything else. Returns whether it is there.
-    pub fn ambient(&mut self, ctx: &mut Context) -> bool {
+    pub fn ambient(&mut self, ctx: &mut Context, g: ImageId) -> bool {
         if self.v.ambient.is_none() {
             return false;
         }
@@ -178,34 +182,40 @@ impl Desk {
         if come < 1. || line_come < 1. {
             ctx.request_repaint()
         } else {
-            ctx.request_repaint_after(Duration::from_millis(if song.is_some() { 120 } else { 1000 }))
+            // The light moves.
+            let gap = if still || !self.audio.is_playing() { 500 } else { 33 };
+            ctx.request_repaint_after(Duration::from_millis(gap))
         }
         let s = ctx.screen;
         ctx.background().fill(s, 0., Color::BLACK);
-        // The cover fills the screen in every theme, dark enough for white words.
-        // The Spotify theme keeps no blurred covers, so there it is their color.
-        let cover = song.as_ref().filter(|t| !css::spotify() && !t.art.sources.is_empty()).and_then(|t| self.art.backdrop(ctx.frame, &t.art));
-        match cover {
-            Some((picture, light)) => {
-                let strength = (96. / light.max(1.)).clamp(0.3, 0.72);
-                ctx.background().image(s, 0., picture, rect(0.03, 0.06, 0.94, 0.88), Color::white(strength * come))
-            }
-            None => {
-                let c = song.as_ref().and_then(|t| t.color.or_else(|| self.art.color(&t.art))).unwrap_or(0x5a4a86);
-                let [r, g, b] = [c >> 16 & 255, c >> 8 & 255, c & 255].map(|v| v as f32);
-                let k = (105. / (0.3 * r + 0.59 * g + 0.11 * b).max(1.)).min(1.);
-                let [r, g, b] = [r, g, b].map(|v| (v * k) as u32);
-                let c = Color::hex(r << 16 | g << 8 | b);
-                ctx.background().gradient(s, 0., c.fade(come), c.fade(0.28 * come), vec2(0.35, 1.))
-            }
-        }
-        ctx.background().gradient(s, 0., Color::black(0.12), Color::black(0.42), vec2(0., 1.));
+        // Light in the colors of the cover wanders behind everything, and gathers around the cover.
+        let found = song.as_ref().and_then(|t| self.art.strongest(&t.art).or(t.color.map(|c| [c; 2]))).unwrap_or([0x7a5ac8, 0x3c6ec8]);
+        let target = aura::pair(found).map(|[r, g, b]| Color::rgba(r, g, b, 1.));
+        let colors = [0, 1].map(|n| {
+            // From one song to the next they change slowly.
+            let id = Id::new("ambient-light").with(n);
+            let old = ctx.get::<Option<Color>>(id).unwrap_or(target[n]);
+            let new = if still { target[n] } else { old.lerp(target[n], 0.04) };
+            ctx.set(id, Some(new));
+            new
+        });
         // It wanders a little, so that nothing burns into the screen.
         let drift = if still { Vec2::ZERO } else { vec2((time / 97.).sin() as f32, (time / 131.).cos() as f32) * 14. };
         let k = (s.height() / 900.).min(s.width() / 1500.).clamp(0.5, 2.4);
         let edge = 84. * k;
         let place = Rect { min: s.min + vec2(edge, edge * 0.75), max: s.max - vec2(edge, edge) }.translate(drift);
         let clock = local_time();
+        {
+            let (w, h) = (s.width(), s.height());
+            let mut p = ctx.background();
+            p.gradient(s, 0., colors[0].fade(0.34 * come), colors[1].fade(0.16 * come), vec2(0.4, 1.));
+            let light = if still { 0. } else { time as f32 };
+            let art = place.min + vec2(105. * k, place.height() - 105. * k);
+            let spots = aura::spots(light, w / h).into_iter().map(|b| (vec2(b.x * w, b.y * h), b.size * h, b));
+            for (at, size, b) in spots.chain(aura::halo(light).map(|b| (art + vec2(b.x, b.y) * 210. * k, b.size * 210. * k, b))) {
+                p.image(Rect::from_center_size(at + s.min, vec2(size, size) * 2.), 0., g, UV, colors[b.color].fade(b.strength * come))
+            }
+        }
         region(ctx, "ambient", place, |ui| {
             ui.opacity = come;
             let a = ui.available();
@@ -247,34 +257,47 @@ impl Desk {
         true
     }
     pub fn ambient_options(&mut self, ui: &mut Ui) {
-        if self.v.settings_query.trim().is_empty() {
+        let searching = !self.v.settings_query.trim().is_empty();
+        if !searching {
             library::group(ui, said("Ambient screen", "Ortam ekranı"));
         }
-        if self.setting_switch(ui, said("Ambient screen when idle", "Boştayken ortam ekranı"), self.extra.ambient) {
+        if self.setting_switch(ui, said("Open when idle", "Boşta kalınca aç"), self.extra.ambient) {
             self.extra.ambient ^= true;
             self.save()
         }
-        self.say(ui, said(
-            "While music plays and nobody uses the computer, the clock, the cover and the lyrics fill the screen. Move the mouse or press a key to return. It stays away while Nethify is minimized or something else has the whole screen.",
-            "Müzik çalarken bilgisayar boşta kalınca saat, kapak ve sözler ekranı kaplar. Fareyi oynat veya bir tuşa bas, geri döner. Nethify simge durumundayken ya da başka bir şey tam ekrandayken açılmaz.",
-        ));
         if self.extra.ambient {
-            let turkish = i18n::current() == Language::Turkish;
-            let words = MINUTES.map(|m| if turkish { format!("{m} dk") } else { format!("{m} min") });
-            let labels = words.each_ref().map(String::as_str);
-            if let Some(b) = self.setting_of(ui, said("Wait", "Bekleme süresi"), &labels) {
+            let label = said("Opens after", "Bekleme süresi");
+            let size = library::control_width(ui);
+            if self.setting_shown(label) {
+                let b = library::setting_row(ui, label, size);
                 let now = minutes(self.extra.ambient_minutes);
-                let mut at = MINUTES.iter().position(|m| *m == now).unwrap_or(1);
-                if ui.in_rect("ambient-minutes", b, |ui| ui.add(Segmented::new(&mut at, &labels).width(b.width()))).changed() {
-                    self.extra.ambient_minutes = Some(MINUTES[at]);
+                let range = *MINUTES.start() as f32..=*MINUTES.end() as f32;
+                let (value, done) = library::slider_in(ui, b, "ambient-minutes", label, now as f32, range, said(" min", " dk"), now != 2);
+                if let Some(v) = value {
+                    self.extra.ambient_minutes = v.map(|v| v.round() as u16)
+                }
+                if done {
                     self.save()
                 }
             }
         }
-        if let Some(b) = self.setting(ui, said("Try the ambient screen", "Ortam ekranını dene")) {
-            if pill(ui, "ambient-now", b, said("Show now", "Şimdi göster"), Some(Icon::ArrowsOut), false) {
+        let ends = [said("When you move", "Hareket edince"), said("Never by itself", "Süresiz")];
+        if let Some(b) = self.setting_of(ui, said("Closes", "Kapanma"), &ends) {
+            let mut at = self.extra.ambient_stays as usize;
+            if ui.in_rect("ambient-stays", b, |ui| ui.add(Segmented::new(&mut at, &ends).width(b.width()))).changed() {
+                self.extra.ambient_stays = at == 1;
+                self.save()
+            }
+        }
+        if let Some(b) = self.setting(ui, said("Ambient screen now", "Şimdi göster")) {
+            if pill(ui, "ambient-now", b, said("Open", "Aç"), Some(Icon::ArrowsOut), false) {
                 self.open_ambient(ui.ctx)
             }
+        }
+        #[cfg(any(windows, feature = "lab"))]
+        if self.setting_switch(ui, said("Live wallpaper", "Canlı duvar kağıdı"), self.extra.wallpaper) {
+            self.extra.wallpaper ^= true;
+            self.save()
         }
     }
 }
@@ -301,6 +324,6 @@ mod tests {
     }
     #[test]
     fn only_the_offered_waits_count() {
-        assert_eq!([None, Some(2), Some(0), Some(15)].map(minutes), [5, 2, 5, 15]);
+        assert_eq!([None, Some(7), Some(0), Some(15), Some(600)].map(minutes), [2, 7, 2, 15, 2]);
     }
 }
