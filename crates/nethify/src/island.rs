@@ -5,7 +5,7 @@ use super::{
     cover_cache, duck, media,
     tray::{self, Command},
     verse::SungLine,
-    Desk,
+    wallpaper, Desk,
 };
 use std::{
     sync::{mpsc, Arc, Mutex},
@@ -88,6 +88,17 @@ fn step(at: f32, on: bool, dt: f32, seconds: f32, reduce: bool) -> f32 {
         (_, true) => (at + dt / seconds).min(1.),
         _ => (at - dt / seconds).max(0.),
     }
+}
+/// Seconds in which the card grows or shrinks, and in which a small one leaves.
+const TURN: f32 = 0.36;
+const LEAVE: f32 = 0.24;
+/// Whether a card that does not stay has to shrink now, `left` seconds before it is gone.
+fn ending(left: f32, song: &Song) -> bool {
+    !song.pinned && !song.reduce && left < TURN + LEAVE
+}
+/// How much of a card is there `left` seconds before it is gone.
+fn still_there(left: f32) -> f32 {
+    smooth((left / LEAVE).clamp(0., 1.))
 }
 fn smooth(t: f32) -> f32 {
     t * t * (3. - 2. * t)
@@ -260,32 +271,25 @@ unsafe fn show(mut song: Song, changes: mpsc::Receiver<Song>) {
         std::thread::sleep(Duration::from_millis(180));
     }
 }
-unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut Cover) {
+/// The part of the monitor for a card above this window. `None` above games and unknown apps.
+unsafe fn room(front: windows::Win32::Foundation::HWND) -> Option<RECT> {
     unsafe {
-        let front = GetForegroundWindow();
         let mut pid = 0;
         GetWindowThreadProcessId(front, Some(&mut pid));
-        if pid != std::process::id()
-            && !duck::windows_audio::program(pid).is_some_and(|n| allowed(&n))
-        {
-            return;
+        if pid != std::process::id() && !duck::windows_audio::program(pid).is_some_and(|n| allowed(&n)) {
+            return None;
         }
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        GetMonitorInfoW(MonitorFromWindow(front, MONITOR_DEFAULTTONEAREST), &mut info).as_bool().then_some(info.rcWork)
+    }
+}
+unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut Cover) {
+    unsafe {
+        let mut front = GetForegroundWindow();
         if SHQueryUserNotificationState().ok() != Some(QUNS_ACCEPTS_NOTIFICATIONS) {
             return;
         }
-        let mut info = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        if !GetMonitorInfoW(
-            MonitorFromWindow(front, MONITOR_DEFAULTTONEAREST),
-            &mut info,
-        )
-        .as_bool()
-        {
-            return;
-        }
-        let area = info.rcWork;
+        let Some(area) = room(front) else { return };
         let scale = card_scale(GetDpiForWindow(front), song.size);
         let Some(mut canvas) = Canvas::new(scale) else {
             return;
@@ -328,9 +332,25 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
         let mut last_y = i32::MIN;
         let mut last_playing = false;
         let mut last_alpha = 0;
-        while GetForegroundWindow() == front
-            && SHQueryUserNotificationState().ok() == Some(QUNS_ACCEPTS_NOTIFICATIONS)
-        {
+        let mut pace = wallpaper::Pace::new();
+        // Since when no window is in front. That is short while one takes over from another.
+        let mut nobody: Option<Instant> = None;
+        while SHQueryUserNotificationState().ok() == Some(QUNS_ACCEPTS_NOTIFICATIONS) {
+            let ahead = GetForegroundWindow();
+            if ahead.is_invalid() {
+                if nobody.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(300) {
+                    break;
+                }
+            } else {
+                nobody = None;
+                if ahead != front {
+                    // The card goes on above another window, so that it can finish its motion.
+                    if room(ahead) != Some(area) {
+                        break;
+                    }
+                    front = ahead
+                }
+            }
             let (playing, position, lines) = {
                 let s = STATE.lock().unwrap();
                 if s.generation != song.generation {
@@ -368,20 +388,14 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 expanded_until = now + Duration::from_millis(280)
             }
             let old_phase = phase;
-            let compact = song.pinned && now >= expanded_until;
+            if inside {
+                deadline = deadline.max(now + Duration::from_millis(1500))
+            }
+            let left = deadline.saturating_duration_since(now).as_secs_f32();
+            let compact = song.pinned && now >= expanded_until || drag.is_none() && ending(left, song);
             let dt = (now - previous).as_secs_f32();
             previous = now;
-            phase = if song.reduce {
-                if compact {
-                    0.
-                } else {
-                    1.
-                }
-            } else if compact {
-                (phase - dt / 0.30).max(0.)
-            } else {
-                (phase + dt / 0.36).min(1.)
-            };
+            phase = step(phase, !compact, dt, TURN, song.reduce);
             let line = line_at(&lines, position).filter(|_| song.pinned);
             let old_wide = wide;
             wide = step(wide, line.is_some(), dt, 0.30, song.reduce);
@@ -399,7 +413,6 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 }
             };
             let hover = if inside {
-                deadline = deadline.max(now + Duration::from_millis(1500));
                 hit(pt.x - x, pt.y - y)
             } else {
                 down = None;
@@ -477,12 +490,16 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
             } else {
                 1. - (1. - age / 0.38).clamp(0., 1.).powi(3)
             };
-            let height = if song.pinned { 68. } else { H as f32 };
+            let left = (deadline - now).as_secs_f32();
+            // The way out is the way in: small first, then up behind the edge.
+            let leaves = ending(left, song);
+            let enter = if leaves { enter.min(still_there(left)) } else { enter };
+            let height = if song.pinned || leaves { 68. } else { H as f32 };
             y = area.top + ((6. - (1. - enter) * (height + 6.)) * scale).round() as i32;
             let alpha = if song.reduce {
                 255
             } else {
-                (255. * (age.min((deadline - now).as_secs_f32()) / 0.22).min(1.)) as u8
+                (255. * (age.min(left) / 0.22).min(1.)) as u8
             };
             let redraw =
                 first || now >= next_frame || hover != last_hover || playing != last_playing;
@@ -531,7 +548,11 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
             pets.show(card, enter, alpha, playing, now, pt, song.reduce);
             let settled = wide == 0. || wide == 1.;
             let idle = compact && phase == 0. && age > 0.4 && settled && next_frame > now + Duration::from_millis(40);
-            std::thread::sleep(Duration::from_millis(if idle { 45 } else { 16 }));
+            if old_phase != phase || !settled || enter < 1. {
+                pace.wait(Duration::from_micros(1_000_000 / 60))
+            } else {
+                std::thread::sleep(Duration::from_millis(if idle { 45 } else { 16 }))
+            }
         }
         let _ = DestroyWindow(hwnd);
     }
@@ -1408,4 +1429,21 @@ fn unknown_games_are_quiet_even_when_windowed() {
     assert!(!allowed("valorant-win64-shipping.exe"));
     assert!(allowed("chrome.exe"));
     assert!(allowed("code.exe"));
+}
+#[test]
+fn a_card_shrinks_before_it_leaves() {
+    let mut song = Song { title: String::new(), artist: String::new(), duration: 1, art: None, reduce: false, size: 0, pinned: false, style: Style::default(), generation: 0 };
+    let (mut phase, mut there) = (1., 1.);
+    let dt = 1. / 60.;
+    for n in (0..60).rev() {
+        let left = n as f32 * dt;
+        let now = step(phase, !ending(left, &song), dt, TURN, false);
+        let part = if ending(left, &song) { still_there(left) } else { 1. };
+        assert!(now <= phase && phase - now < 0.05 && part <= there && there - part < 0.12, "a jump {left} before the end");
+        assert!(part > 0.97 || now < 0.05, "it leaves while it is large");
+        (phase, there) = (now, part)
+    }
+    assert_eq!((phase, there), (0., 0.));
+    song.pinned = true;
+    assert!(!ending(0.1, &song), "one that stays has no end");
 }

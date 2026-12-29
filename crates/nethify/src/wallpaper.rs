@@ -19,7 +19,7 @@ use windows::{
             Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
             Gdi::{EnumDisplayMonitors, MonitorFromWindow, RedrawWindow, BeginPaint, EndPaint, PAINTSTRUCT, HDC, HMONITOR, MONITOR_DEFAULTTONULL, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE},
         },
-        System::Threading::{CreateWaitableTimerExW, SetWaitableTimer, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS},
+        System::Threading::{CreateWaitableTimerExW, SetWaitableTimer, WaitForSingleObject, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS},
         UI::WindowsAndMessaging::*,
     },
 };
@@ -442,7 +442,7 @@ unsafe extern "system" fn window(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
 }
 /// Waits for the next picture. The usual clock of Windows only ticks 64 times a second, which would
 /// leave out pictures, so this has one of its own.
-struct Pace {
+pub struct Pace {
     timer: Option<HANDLE>,
     due: Instant,
 }
@@ -456,10 +456,25 @@ impl Drop for Pace {
     }
 }
 impl Pace {
-    fn new() -> Self {
+    pub fn new() -> Self {
         // Windows before 10 1803 does not know the exact kind.
         let timer = unsafe { CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0) };
         Self { timer: timer.ok(), due: Instant::now() }
+    }
+    /// Waits until `gap` after the last time and leaves all messages where they are.
+    pub fn wait(&mut self, gap: Duration) {
+        let now = Instant::now();
+        self.due = (self.due + gap).max(now);
+        let left = self.due - now;
+        let steps = -((left.as_nanos() / 100).max(1) as i64);
+        unsafe {
+            match self.timer.filter(|t| SetWaitableTimer(*t, &steps, 0, None, None, false).is_ok()) {
+                Some(t) => {
+                    WaitForSingleObject(t, left.as_millis() as u32 + 20);
+                }
+                None => std::thread::sleep(left),
+            }
+        }
     }
     /// Waits until `gap` after the last time, however long the picture took. Answers messages at once: the
     /// desktop shares its input with windows inside of it. Returns how many there were, and the last one.

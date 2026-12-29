@@ -1,9 +1,9 @@
-# Nethify 1.3.1
+# Nethify 1.3.2
 
 ## What’s new
 
-- **Live wallpaper:** Moves at 60 frames per second instead of 30. With “Energy saver, 30 fps” it stays at 30.
+- **Dynamic Island:** It now shrinks as smoothly as it opens. In Temporary mode it gets small before it leaves, and it no longer vanishes when you switch to another window. It moves at 60 frames per second.
 
 ## Yenilikler
 
-- **Canlı duvar kağıdı:** Artık 30 yerine saniyede 60 kareyle akıyor. “Enerji tasarrufu, 30 fps” açıksa 30’da kalır.
+- **Dynamic Island:** Artık açıldığı gibi yumuşakça küçülüyor. Geçici modda gitmeden önce küçülüyor, başka bir pencereye geçince de birden kaybolmuyor. Hareketleri saniyede 60 kare.
