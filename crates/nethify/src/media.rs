@@ -1302,7 +1302,6 @@ impl Media {
     }
 }
 
-#[cfg(windows)]
 fn local_cover_bytes(url: &str) -> Option<Vec<u8>> {
     use std::path::Component;
     let raw = url.strip_prefix("nethify-cover:")?;
@@ -1322,7 +1321,6 @@ fn local_cover_bytes(url: &str) -> Option<Vec<u8>> {
 }
 
 /// Loads covers for the media controls of the system, through the proxy like everything else.
-#[cfg(any(windows, target_os = "macos"))]
 pub(crate) fn art_client() -> Option<reqwest::blocking::Client> {
     reqwest::blocking::ClientBuilder::from(nethify_core::proxy::client_builder())
         .timeout(std::time::Duration::from_secs(10))
@@ -1330,7 +1328,6 @@ pub(crate) fn art_client() -> Option<reqwest::blocking::Client> {
         .ok()
 }
 
-#[cfg(windows)]
 pub(crate) fn fetch_art_bytes(client: &reqwest::blocking::Client, url: &str) -> Option<Vec<u8>> {
     if let Some(bytes) = local_cover_bytes(url) {
         return Some(bytes);

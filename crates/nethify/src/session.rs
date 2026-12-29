@@ -1686,9 +1686,11 @@ impl Desk {
         }
     }
     pub fn sync_tray(&mut self) {
+        let lines = self.sung_lines();
+        self.sync_obs(&lines);
         #[cfg(windows)]
         {
-            let lines = self.sung_lines();
+            let lines = if self.island_sings() { lines } else { Default::default() };
             island::sync(self, lines)
         }
         let a = &self.audio;
@@ -2042,8 +2044,9 @@ impl Desk {
     /// Pictures are as large as they are shown, and would wait in memory for a window that is closed.
     pub fn drop_pictures(&mut self) {
         // The island goes on singing while the window is minimized.
-        let sings = cfg!(windows) && self.extra.island && self.extra.island_pinned && !self.extra.no_island_lyrics;
-        if !self.art.away && !sings {
+        let sings = self.sings();
+        let game = self.v.game_list.as_ref().map(|(r, _)| r.clone());
+        if !self.art.away && !sings && game.is_none() {
             return;
         }
         if self.art.away {
@@ -2059,6 +2062,20 @@ impl Desk {
         while let Ok(event) = self.rx.try_recv() {
             match event {
                 Event::Art(url, ..) if self.art.away => self.art.forget(&url),
+                Event::Page(r, id, result) if game.as_ref() == Some(&r) => {
+                    if self.loading.get(&r) != Some(&id) {
+                        continue;
+                    }
+                    self.loading.remove(&r);
+                    match result {
+                        Ok(page) => {
+                            self.pages.insert(r, page);
+                        }
+                        Err(why) => {
+                            self.errors.insert(r, why);
+                        }
+                    }
+                }
                 Event::Page(r @ Route::Lyrics(_), id, result) if sings => {
                     if self.loading.get(&r) != Some(&id) {
                         continue;
@@ -2129,6 +2146,7 @@ impl Desk {
         self.dj_tick(ctx);
         self.friends_tick(ctx);
         self.sleep_poll(Some(ctx));
+        self.game_tick();
         ctx.quality = if self.extra.eco || self.pace.simple() && !self.extra.no_tune {
             Quality::Low
         } else {

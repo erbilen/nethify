@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod ambient;
 mod appearance;
 mod apple;
 mod apple_devices;
@@ -24,6 +25,7 @@ mod island;
 mod equalizer;
 mod feed;
 mod friends;
+mod game;
 mod glass;
 mod hotkeys;
 mod i18n;
@@ -48,9 +50,11 @@ mod memory;
 mod menus;
 mod motion;
 mod native;
+mod obs;
 mod offline;
 mod pace;
 mod pages;
+mod pets;
 mod picture;
 mod playback;
 mod profile_links;
@@ -77,7 +81,7 @@ mod updater;
 mod worker;
 
 use motion::Move;
-use i18n::{format_count, format_duration_long, label, subtitle, tf, tr};
+use i18n::{format_count, format_duration_long, label, said, subtitle, tf, tr};
 use model::*;
 use rust_glass::{context::HostCommand, input::Key, prelude::*, widgets::press::PressEffect};
 use nethify_core::{
@@ -558,6 +562,7 @@ impl App for Nethify {
                 d.audio = a;
             }
             d.sleep_poll(None);
+            d.game_tick();
             d.sync_discord();
             d.sync_tray();
             if let Some(w) = window.as_deref() {
@@ -737,6 +742,7 @@ impl App for Nethify {
                     }
                 }
             } else {
+                d.ambient_tick(ctx, self.window.as_deref());
                 d.shell(ctx, self.glow.unwrap());
                 if std::mem::take(&mut d.v.mini_requested) && d.can_mini_player() {
                     if let Some(w) = self.window.as_deref() {

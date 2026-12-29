@@ -1,6 +1,8 @@
 //! The Appearance tab of the Themes page: what the theme in use lets people change, and what holds for
 //! every theme. A theme names its settings in a list. They are drawn here, and kept under its name.
 use super::*;
+#[cfg(any(windows, feature = "lab"))]
+use pets::{Pet, Pets};
 use crate::pages::TEXT;
 use library::{setting_row, settings_hit_any, settings_mark, slider_in, toggle_in};
 use serde_json::Value;
@@ -126,6 +128,99 @@ impl Extras {
         self.theme_settings.remove(id);
         self.shapes.remove(id);
         self.glasses.remove(id);
+    }
+}
+
+/// An animal at the bottom of `at`, moving as it would next to the island.
+#[cfg(any(windows, feature = "lab"))]
+fn pet_preview(ui: &mut Ui, at: Rect, picture: &pets::Picture) {
+    // Whole pixels of the screen, so that no seams show.
+    let ppp = ui.ctx.pixels_per_point;
+    let unit = (at.width() / pets::W as f32 * ppp).floor().max(1.) / ppp;
+    let at = at.translate(vec2((at.left() * ppp).round() / ppp - at.left(), (at.top() * ppp).round() / ppp - at.top()));
+    for (y, line) in picture.iter().enumerate() {
+        let mut x = 0;
+        while x < line.len() {
+            // Neighbors of one color are one piece.
+            let many = line[x..].iter().take_while(|c| **c == line[x]).count();
+            if let Some([r, g, b]) = line[x] {
+                // It reaches into the same color below.
+                let below = picture.get(y + 1).is_some_and(|l| l[x..x + many].iter().all(|c| *c == line[x]));
+                let high = if below { unit * 1.5 } else { unit };
+                let piece = sub(at, x as f32 * unit, y as f32 * unit, many as f32 * unit, high);
+                ui.painter().fill(piece, 0., Color::hex((r as u32) << 16 | (g as u32) << 8 | b as u32))
+            }
+            x += many
+        }
+    }
+}
+
+#[cfg(any(windows, feature = "lab"))]
+impl Desk {
+    /// The look of the island and the animals next to it.
+    fn island_style(&mut self, ui: &mut Ui) {
+        let turkish = i18n::current() == Language::Turkish;
+        let before = (self.extra.island_look, self.extra.pets, self.extra.cat, self.extra.dog);
+        let looks = if turkish { ["Cam", "Gece", "Kapak", "Piksel", "Neon"] } else { ["Glass", "Midnight", "Cover", "Pixel", "Neon"] };
+        if let Some(b) = self.setting_of(ui, said("Dynamic Island look", "Dynamic Island tarzı"), &looks) {
+            let mut at = IslandLook::ALL.iter().position(|l| *l == self.extra.island_look).unwrap_or(0);
+            if ui.in_rect("island-look", b, |ui| ui.add(Segmented::new(&mut at, &looks).width(b.width()))).changed() {
+                self.extra.island_look = IslandLook::ALL[at]
+            }
+        }
+        let names = if turkish { ["Yok", "Kedi", "Köpek", "İkisi"] } else { ["None", "Cat", "Dog", "Both"] };
+        if let Some(b) = self.setting_of(ui, said("Pixel pets", "Piksel hayvanlar"), &names) {
+            let mut at = Pets::ALL.iter().position(|p| *p == self.extra.pets).unwrap_or(0);
+            if ui.in_rect("island-pets", b, |ui| ui.add(Segmented::new(&mut at, &names).width(b.width()))).changed() {
+                self.extra.pets = Pets::ALL[at]
+            }
+        }
+        self.say(ui, said(
+            "They stand next to the island, dance to the music, wag their tails and fall asleep when it is quiet.",
+            "Adanın yanında durur, müzikle dans eder, kuyruk sallar ve sessizlikte uyurlar.",
+        ));
+        let here: Vec<Pet> = self.extra.pets.sides().into_iter().flatten().collect();
+        for &pet in &here {
+            let mut coat = if pet == Pet::Cat { self.extra.cat } else { self.extra.dog };
+            let (breed, fur) = match pet {
+                Pet::Cat => (said("Cat breed", "Kedinin cinsi"), said("Cat color", "Kedinin rengi")),
+                Pet::Dog => (said("Dog breed", "Köpeğin cinsi"), said("Dog color", "Köpeğin rengi")),
+            };
+            let breeds = pet.breeds(turkish);
+            if let Some(b) = self.setting_of(ui, breed, &breeds) {
+                let mut at = coat.breed.min(breeds.len() - 1);
+                if ui.in_rect(breed, b, |ui| ui.add(Segmented::new(&mut at, &breeds).width(b.width()))).changed() {
+                    coat.breed = at
+                }
+            }
+            if let Some(b) = self.setting(ui, fur) {
+                let names = pets::furs(turkish);
+                let mut at = if coat.fur < names.len() { coat.fur } else { 0 };
+                if ui.in_rect(fur, b, |ui| ComboBox::new(&mut at, &names).width(b.width()).show(ui)) {
+                    coat.fur = at
+                }
+            }
+            *(if pet == Pet::Cat { &mut self.extra.cat } else { &mut self.extra.dog }) = coat
+        }
+        if !here.is_empty() && self.v.settings_query.trim().is_empty() {
+            let side = 96.;
+            let a = row(ui, side + 8.);
+            let t = ui.ctx.time as f32;
+            let playing = self.audio.is_playing();
+            for (n, pet) in here.into_iter().enumerate() {
+                let at = sub(a, 4. + n as f32 * (side + 24.), 0., side, side);
+                let on = ui.ctx.input.pointer.is_some_and(|p| at.contains(p));
+                let coat = if pet == Pet::Cat { self.extra.cat } else { self.extra.dog };
+                let picture = pets::draw(pet, coat, pets::mood(playing, 0., on), t, self.extra.reduce, n == 1);
+                pet_preview(ui, at, &picture)
+            }
+            if !self.extra.reduce {
+                ui.ctx.request_repaint_after(Duration::from_millis(80))
+            }
+        }
+        if before != (self.extra.island_look, self.extra.pets, self.extra.cat, self.extra.dog) {
+            self.save()
+        }
     }
 }
 
@@ -304,6 +399,10 @@ impl Desk {
                 i18n::Language::Turkish => "Sürekli modda küçük kartın üzerine gelerek oynatıcıyı aç. Her iki mod da oyunlarda ve tanınmayan uygulamalarda gizlenir.",
                 _ => "In Always on mode, hover over the compact card to show controls. Both modes hide in games and unknown apps.",
             });
+        }
+        #[cfg(any(windows, feature = "lab"))]
+        if self.extra.island {
+            self.island_style(ui)
         }
         if self.setting_switch(ui, tr("Library as covers only"), self.extra.compact) {
             let next = !self.extra.compact;

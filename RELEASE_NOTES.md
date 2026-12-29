@@ -1,15 +1,21 @@
-# Nethify 1.1.4
+# Nethify 1.2.0
 
 ## What’s new
 
-- **Changing headphones:** The song no longer stops with a device error. It waits for the new device and goes on from the same place.
-- **Spotify theme first:** New installs start with the classic Spotify theme instead of Apple Music. The theme you use now stays as it is.
-- **A hint about themes:** After the first sign-in a small card at the edge says where to change the theme. It leaves by itself and does not come back.
-- **The window comes back:** Opening Nethify again could show only the Dynamic Island while the window stayed hidden. Now the window opens too.
+- **Pixel cat and dog:** They stand next to the Dynamic Island, dance to the music, wag their tails and fall asleep when it is quiet. Choose from four cat breeds, four dog breeds and seven colors.
+- **Looks for the Dynamic Island:** Glass, Midnight, Cover, Pixel and Neon.
+- **Overlay for OBS:** Shows the cover, the song, its progress and the lyrics on your stream. Turn it on in the settings and add the address to OBS as a Browser source.
+- **Ambient screen:** When nobody uses the computer while music plays, the clock, the cover and the lyrics fill the screen. You choose how long it waits.
+- **Game profiles:** A game can begin with its own playlist, volume and equalizer. The volume and the equalizer return when you close it.
+
+The cat, the dog, the looks and the game profiles are for Windows.
 
 ## Yenilikler
 
-- **Kulaklık değiştirme:** Şarkı artık cihaz hatasıyla durmuyor. Yeni cihazı bekliyor ve kaldığı yerden devam ediyor.
-- **Önce Spotify teması:** İlk kez yükleyenlerde artık Apple Music yerine klasik Spotify teması açılıyor. Şu an kullandığın tema değişmez.
-- **Tema hatırlatması:** İlk girişten sonra kenarda çıkan küçük kart, temanın nereden değiştirileceğini gösteriyor. Kendiliğinden kapanır ve bir daha çıkmaz.
-- **Pencere geri geliyor:** Nethify yeniden açıldığında bazen yalnızca Dynamic Island görünüyor, pencere gizli kalıyordu. Artık pencere de açılıyor.
+- **Piksel kedi ve köpek:** Dynamic Island’ın yanında durur, müzikle dans eder, kuyruk sallar ve sessizlikte uyurlar. Dört kedi cinsi, dört köpek cinsi ve yedi renk seçeneği var.
+- **Dynamic Island görünümleri:** Cam, Gece, Kapak, Piksel ve Neon.
+- **OBS katmanı:** Kapağı, şarkıyı, ilerlemeyi ve sözleri yayınında gösterir. Ayarlardan aç, verilen adresi OBS’e Tarayıcı kaynağı olarak ekle.
+- **Ortam ekranı:** Müzik çalarken bilgisayar boşta kalınca saat, kapak ve sözler ekranı kaplar. Ne kadar bekleyeceğini sen seçersin.
+- **Oyun profilleri:** Bir oyun kendi çalma listesi, sesi ve ekolayzeriyle başlayabilir. Oyunu kapatınca ses ve ekolayzer eski hâline döner.
+
+Kedi, köpek, görünümler ve oyun profilleri Windows içindir.

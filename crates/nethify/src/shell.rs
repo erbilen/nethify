@@ -320,6 +320,12 @@ impl Desk {
     pub fn shell(&mut self, ctx: &mut Context, g: ImageId) {
         #[cfg(feature = "lab")]
         self.lab_keys(ctx);
+        if self.v.ambient.is_some() {
+            self.apply_look(ctx);
+            if self.ambient(ctx) {
+                return;
+            }
+        }
         let show_news = self.begin(ctx);
         self.apply_look(ctx);
         if css::spotify() {

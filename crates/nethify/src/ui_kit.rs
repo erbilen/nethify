@@ -2110,6 +2110,14 @@ impl Art {
             }
         }
     }
+    /// The blurred cover, once it is there, and how bright it is, from 0 to 255.
+    pub fn backdrop(&mut self, frame: u64, art: &ImageSet) -> Option<(ImageId, f32)> {
+        urls(art).find_map(|u| {
+            let e = self.images.get_mut(&*u)?;
+            e.seen = frame;
+            Some((e.blur, e.light))
+        })
+    }
     /// Mini player may reuse an image already present in the ordinary cover
     /// cache. A cache miss is deliberately a fallback, not an extra request.
     pub(crate) fn cached_mini_cover(&mut self, ui: &mut Ui, a: Rect, art: &ImageSet) -> bool {

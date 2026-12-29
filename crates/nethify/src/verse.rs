@@ -48,7 +48,6 @@ pub fn next_light(ctx: &mut Context, ms: u64, least: Duration) {
     }
 }
 /// A line for the island, and the time in the song when it is there.
-#[cfg(any(windows, test))]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SungLine {
     pub from: u64,
@@ -56,11 +55,9 @@ pub struct SungLine {
     pub words: String,
 }
 /// Lines go on until the next one if that comes this soon.
-#[cfg(any(windows, test))]
 const BREATH: u64 = 2500;
 
 /// The lines with their times moved by `offset`. Lyrics without times have none.
-#[cfg(any(windows, test))]
 fn sung_lines(l: &lyrics::Lyrics, duration: u64, offset: i32) -> Vec<SungLine> {
     if l.sync_type == "UNSYNCED" {
         return Vec::new();
@@ -79,18 +76,24 @@ fn sung_lines(l: &lyrics::Lyrics, duration: u64, offset: i32) -> Vec<SungLine> {
 }
 
 /// The lines of the song that plays, and what they were made of.
-#[cfg(windows)]
 #[derive(Default)]
 pub struct Sung {
     page: Option<Arc<Page>>,
     offset: i32,
     lines: Arc<Vec<SungLine>>,
 }
-#[cfg(windows)]
 impl Desk {
-    /// What the island sings along. Asks for the lyrics of the song if they are not there yet.
+    /// Whether the island shows the line that is sung.
+    pub fn island_sings(&self) -> bool {
+        cfg!(windows) && self.extra.island && self.extra.island_pinned && !self.extra.no_island_lyrics
+    }
+    /// Whether something outside of the window's own lyrics shows the line that is sung.
+    pub fn sings(&self) -> bool {
+        self.island_sings() || self.extra.obs && !self.extra.obs_no_lyrics || self.v.ambient.is_some()
+    }
+    /// What the island, the page for OBS and the ambient screen sing along. Asks for the lyrics of the song if they are not there yet.
     pub fn sung_lines(&mut self) -> Arc<Vec<SungLine>> {
-        let wanted = self.extra.island && self.extra.island_pinned && !self.extra.no_island_lyrics;
+        let wanted = self.sings();
         let song = self.audio.now_playing.as_ref().filter(|t| wanted && t.uri.starts_with("spotify:track:"));
         let Some((uri, duration)) = song.map(|t| (t.uri.clone(), t.duration_ms)) else {
             self.v.sung = Default::default();

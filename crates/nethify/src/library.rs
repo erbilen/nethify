@@ -1987,6 +1987,10 @@ impl Desk {
                 self.save()
             }
         }
+        self.ambient_options(ui);
+        #[cfg(any(windows, feature = "lab"))]
+        self.game_options(ui);
+        self.obs_options(ui);
         if !searching { group(ui, tr("Discord Rich Presence")); }
         if self.setting_switch(ui, tr("Share listening activity"), self.extra.discord) {
             self.extra.discord ^= true;
@@ -2598,7 +2602,7 @@ fn choice(ui: &mut Ui, key: impl std::hash::Hash, a: Rect, label: &str, on: bool
     (r, h, t.clamp(0., 1.))
 }
 
-fn group(ui: &mut Ui, s: &str) {
+pub fn group(ui: &mut Ui, s: &str) {
     ui.space(14.);
     section_title(ui, s)
 }

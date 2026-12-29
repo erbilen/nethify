@@ -203,7 +203,7 @@ pub struct Profile {
     effect: u8,
 }
 impl Extras {
-    fn profile(&self) -> Profile {
+    pub(crate) fn profile(&self) -> Profile {
         Profile {
             curve: Curve {
                 basic: self.eq_gains,
@@ -225,7 +225,7 @@ impl Extras {
         self.eq_preamp = c.manual;
         self.edited();
     }
-    fn restore_profile(&mut self, p: Profile) {
+    pub(crate) fn restore_profile(&mut self, p: Profile) {
         self.set_curve(p.curve);
         self.eq_enabled = p.enabled;
         self.eq_preset = p.preset.min(EQ_CUSTOM);
@@ -264,7 +264,7 @@ impl Extras {
         self.eq_name = None;
         self.eq_preset = EQ_CUSTOM;
     }
-    fn preset(&mut self, i: usize) {
+    pub(crate) fn preset(&mut self, i: usize) {
         if let Some(&(_, basic)) = EQ_PRESETS.get(i) {
             self.set_curve(Curve {
                 basic,

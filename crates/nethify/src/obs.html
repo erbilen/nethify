@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Nethify</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  html, body { height: 100%; overflow: hidden; background: transparent }
+  body { display: flex; align-items: flex-end; padding: 16px; color: #fff; font: 16px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif }
+  #card {
+    --tint: 90 80 120;
+    position: relative; display: flex; gap: 18px; align-items: center; width: 100%; max-width: 660px; padding: 14px;
+    border-radius: 26px; overflow: hidden;
+    background: linear-gradient(100deg, rgb(var(--tint) / .92), rgb(18 17 24 / .9) 70%);
+    border: 1px solid rgb(255 255 255 / .16);
+    opacity: 0; transform: translateY(24px); transition: opacity .45s, transform .55s cubic-bezier(.2, .9, .3, 1.1), --tint .6s
+  }
+  #card.on { opacity: 1; transform: none }
+  #art { flex: none; width: 124px; height: 124px; border-radius: 16px; background: rgb(255 255 255 / .12) center / cover; box-shadow: 0 6px 20px rgb(0 0 0 / .4) }
+  #text { flex: 1; min-width: 0 }
+  #title, #artist, #line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  #title { font-size: 26px; font-weight: 700; line-height: 1.25 }
+  #artist { font-size: 17px; opacity: .72; line-height: 1.4 }
+  #line { font-size: 19px; font-weight: 600; height: 29px; line-height: 29px; margin-top: 3px; transition: opacity .18s }
+  #line:empty, .plain #line { display: none }
+  #row { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; opacity: .85 }
+  #bar { flex: 1; height: 5px; border-radius: 3px; background: rgb(255 255 255 / .22); overflow: hidden }
+  #fill { height: 100%; width: 0; border-radius: 3px; background: #fff }
+  .paused #art { filter: saturate(.4) brightness(.75) }
+</style>
+<div id="card">
+  <div id="art"></div>
+  <div id="text">
+    <div id="title"></div>
+    <div id="artist"></div>
+    <div id="line"></div>
+    <div id="row"><span id="now">0:00</span><div id="bar"><div id="fill"></div></div><span id="end">0:00</span></div>
+  </div>
+</div>
+<script>
+  const $ = id => document.getElementById(id)
+  const card = $('card')
+  let state = null, at = 0, song = -1, words = -1, lines = [], line = null
+  const time = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0')
+
+  // The color of the card is that of the cover.
+  function tint(picture) {
+    const c = document.createElement('canvas')
+    c.width = c.height = 1
+    const g = c.getContext('2d')
+    g.drawImage(picture, 0, 0, 1, 1)
+    const rgb = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3)
+    // White words have to stay readable.
+    const light = (rgb[0] * 2 + rgb[1] * 5 + rgb[2]) / 8
+    const k = light > 110 ? 110 / light : 1
+    card.style.setProperty('--tint', rgb.map(v => Math.round(v * k)).join(' '))
+  }
+  function change(s) {
+    const show = () => {
+      $('title').textContent = s.title
+      $('artist').textContent = s.artist
+      $('art').style.backgroundImage = 'none'
+      if (!s.cover) return
+      const picture = new Image()
+      picture.onload = () => {
+        if (song !== s.song) return
+        $('art').style.backgroundImage = `url("${picture.src}")`
+        tint(picture)
+      }
+      picture.src = '/cover?' + s.song
+    }
+    const first = song < 0 || !card.classList.contains('on')
+    song = s.song
+    if (first) return show()
+    card.classList.remove('on')
+    setTimeout(show, 450)
+    hidden = performance.now() + 480
+  }
+  let hidden = 0
+  async function ask() {
+    try {
+      const s = await (await fetch('/state')).json()
+      state = s
+      at = performance.now()
+      if (s.shown && s.song !== song) change(s)
+      if (s.words !== words) {
+        words = s.words
+        lines = await (await fetch('/lines')).json()
+      }
+    } catch {
+      // Nethify was closed. The page waits until it is back.
+      state = null
+    }
+    setTimeout(ask, state ? 400 : 2000)
+  }
+  function draw() {
+    const now = performance.now()
+    card.classList.toggle('on', !!state && state.shown && now > hidden)
+    if (state && state.shown) {
+      const ms = Math.min(state.position + (state.playing ? (now - at) * state.speed : 0), state.duration || Infinity)
+      card.classList.toggle('paused', !state.playing)
+      card.classList.toggle('plain', !lines.length)
+      $('fill').style.width = state.duration ? ms / state.duration * 100 + '%' : 0
+      $('now').textContent = time(ms)
+      $('end').textContent = time(state.duration)
+      const l = lines.find(l => l[0] <= ms && ms < l[1])
+      const next = l && l[2] ? l[2] : '♪'
+      if (next !== line) {
+        line = next
+        $('line').style.opacity = 0
+        setTimeout(() => { $('line').textContent = line; $('line').style.opacity = 1 }, 150)
+      }
+    }
+  }
+  setInterval(draw, 50)
+  ask()
+</script>
+</html>

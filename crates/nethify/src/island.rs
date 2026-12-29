@@ -1,4 +1,6 @@
 //! Non-activating Windows now-playing card. Only the UI thread dispatches playback.
+use crate::model::IslandLook;
+use crate::pets::{self, Coat, Pet, Pets};
 use super::{
     cover_cache, duck, media,
     tray::{self, Command},
@@ -48,10 +50,19 @@ struct State {
     enabled: bool,
     size: usize,
     pinned: bool,
+    style: Style,
     playing: bool,
     position: u64,
     updated: Option<Instant>,
     lines: Arc<Vec<SungLine>>,
+}
+/// How the card looks and who stands next to it.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Style {
+    look: IslandLook,
+    pets: Pets,
+    cat: Coat,
+    dog: Coat,
 }
 static STATE: std::sync::LazyLock<Mutex<State>> = std::sync::LazyLock::new(Default::default);
 struct Song {
@@ -62,6 +73,7 @@ struct Song {
     reduce: bool,
     size: usize,
     pinned: bool,
+    style: Style,
     generation: u64,
 }
 /// The line at this moment of the song.
@@ -120,7 +132,9 @@ pub fn sync(d: &Desk, lines: Arc<Vec<SungLine>>) {
     }
     let pinned = d.extra.island_pinned;
     let size = size_index(d.extra.island_size);
-    if s.pinned != pinned || s.size != size {
+    let style = Style { look: d.extra.island_look, pets: d.extra.pets, cat: d.extra.cat, dog: d.extra.dog };
+    if s.pinned != pinned || s.size != size || s.style != style {
+        s.style = style;
         s.size = size;
         s.pinned = pinned;
         s.changes = None;
@@ -145,6 +159,7 @@ pub fn sync(d: &Desk, lines: Arc<Vec<SungLine>>) {
         reduce: d.extra.reduce,
         size,
         pinned,
+        style,
         generation: s.generation,
     };
     // Keep the existing HWND, hover state and animation when skipping.
@@ -281,6 +296,7 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
         let Some(mut canvas) = Canvas::new(scale) else {
             return;
         };
+        canvas.look = song.style.look;
         let x = (area.left + area.right - canvas.size.cx) / 2;
         let mut y = area.top;
         let Ok(hwnd) = CreateWindowExW(
@@ -299,6 +315,7 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
         ) else {
             return;
         };
+        let mut pets = Stage::new(song.style, scale);
         let start = Instant::now();
         let mut deadline = start + Duration::from_secs(5);
         let mut seek_preview: Option<(u64, Instant)> = None;
@@ -476,8 +493,8 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
             let redraw =
                 first || now >= next_frame || hover != last_hover || playing != last_playing;
             if redraw {
-                canvas.expansion = smooth(phase);
-                canvas.wide = smooth(wide);
+                canvas.expansion = canvas.motion(phase);
+                canvas.wide = canvas.motion(wide);
                 if old_phase != phase || old_wide != wide {
                     canvas.base.clear();
                 }
@@ -501,25 +518,7 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
             }
             if redraw || alpha != last_alpha || y != last_y {
                 last_y = y;
-                let blend = BLENDFUNCTION {
-                    BlendOp: AC_SRC_OVER as u8,
-                    BlendFlags: 0,
-                    SourceConstantAlpha: alpha,
-                    AlphaFormat: AC_SRC_ALPHA as u8,
-                };
-                if UpdateLayeredWindow(
-                    hwnd,
-                    None,
-                    Some(&POINT { x, y }),
-                    Some(&canvas.size),
-                    Some(canvas.dc),
-                    Some(&POINT::default()),
-                    COLORREF(0),
-                    Some(&blend),
-                    ULW_ALPHA,
-                )
-                .is_err()
-                {
+                if !canvas.present(hwnd, POINT { x, y }, alpha) {
                     break;
                 }
                 last_alpha = alpha;
@@ -528,11 +527,103 @@ unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut C
                 let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                 first = false;
             }
+            let (half_w, half_h) = canvas.half();
+            let card = Rect4 {
+                middle: x as f32 + 204. * scale,
+                half: half_w * scale,
+                bottom: area.top as f32 + (13. + 2. * half_h) * scale,
+                top: area.top,
+            };
+            pets.show(card, enter, alpha, playing, now, pt, song.reduce);
             let settled = wide == 0. || wide == 1.;
             let idle = compact && phase == 0. && age > 0.4 && settled && next_frame > now + Duration::from_millis(40);
             std::thread::sleep(Duration::from_millis(if idle { 45 } else { 16 }));
         }
         let _ = DestroyWindow(hwnd);
+    }
+}
+
+/// Where the card is, in pixels of the screen.
+struct Rect4 {
+    middle: f32,
+    half: f32,
+    bottom: f32,
+    top: i32,
+}
+/// One animal in a window of its own, which lets every click through.
+struct Actor {
+    pet: Pet,
+    coat: Coat,
+    right: bool,
+    hwnd: windows::Win32::Foundation::HWND,
+    canvas: Canvas,
+    seen: Option<(pets::Picture, i32, i32, u8)>,
+}
+impl Drop for Actor {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = DestroyWindow(self.hwnd);
+        }
+    }
+}
+/// The animals next to the card.
+struct Stage {
+    actors: Vec<Actor>,
+    /// Pixels of the screen for a pixel of theirs.
+    unit: i32,
+    start: Instant,
+    played: Instant,
+}
+impl Stage {
+    unsafe fn new(style: Style, scale: f32) -> Self {
+        let unit = ((scale * 4.).round() as i32).max(1);
+        let size = SIZE { cx: pets::W as i32 * unit, cy: pets::H as i32 * unit };
+        let actor = |(n, pet): (usize, Option<Pet>)| unsafe {
+            let pet = pet?;
+            let canvas = Canvas::of(size, 1.)?;
+            let style_ex = WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT;
+            let hwnd = CreateWindowExW(style_ex, w!("STATIC"), None, WS_POPUP, 0, 0, size.cx, size.cy, None, None, None, None).ok()?;
+            let coat = if pet == Pet::Cat { style.cat } else { style.dog };
+            Some(Actor { pet, coat, right: n == 1, hwnd, canvas, seen: None })
+        };
+        let actors = style.pets.sides().into_iter().enumerate().filter_map(actor).collect();
+        let now = Instant::now();
+        Self { actors, unit, start: now, played: now }
+    }
+    unsafe fn show(&mut self, card: Rect4, enter: f32, alpha: u8, playing: bool, now: Instant, pointer: POINT, still: bool) {
+        if playing {
+            self.played = now
+        }
+        let quiet = (now - self.played).as_secs_f32();
+        let t = (now - self.start).as_secs_f32();
+        let unit = self.unit;
+        for a in &mut self.actors {
+            let size = a.canvas.size;
+            // The small card is lower than they are high, so they stand a little below it.
+            let ground = (card.bottom as i32).max(card.top + 21 * unit);
+            let gap = 2 * unit;
+            let x = if a.right { (card.middle + card.half) as i32 + gap } else { (card.middle - card.half) as i32 - gap - size.cx };
+            let y = ground - size.cy - ((1. - enter) * (ground - card.top + unit) as f32) as i32;
+            // The upper third is only for hearts.
+            let on = (x..x + size.cx).contains(&pointer.x) && (y + size.cy / 3..y + size.cy).contains(&pointer.y);
+            let picture = pets::draw(a.pet, a.coat, pets::mood(playing, quiet, on), t, still, a.right);
+            let now = (picture, x, y, alpha);
+            if a.seen.as_ref() == Some(&now) {
+                continue;
+            }
+            unsafe {
+                a.canvas.put_picture(&now.0, unit);
+                if a.canvas.present(a.hwnd, POINT { x, y }, alpha) && a.seen.is_none() {
+                    let _ = ShowWindow(a.hwnd, SW_SHOWNOACTIVATE);
+                }
+                // Nobody clicks it, but its messages have to go somewhere.
+                let mut msg = MSG::default();
+                while PeekMessageW(&mut msg, Some(a.hwnd), 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&msg);
+                }
+            }
+            a.seen = Some(now)
+        }
     }
 }
 
@@ -549,6 +640,9 @@ struct Canvas {
     expansion: f32,
     /// From 0 to 1, how far the small card is open for a line.
     wide: f32,
+    look: IslandLook,
+    /// The strong color of the cover.
+    vivid: [f32; 3],
 }
 impl Drop for Canvas {
     fn drop(&mut self) {
@@ -568,16 +662,54 @@ fn pixel(rgb: [f32; 3], alpha: f32) -> u32 {
     let [r, g, b] = rgb.map(|c| (c * alpha) as u8);
     u32::from_le_bytes([b, g, r, (alpha * 255.) as u8])
 }
+/// A color as strong as it can be. Gray covers get a violet.
+fn vivid(c: [u8; 3]) -> [f32; 3] {
+    let c = c.map(f32::from);
+    let (low, high) = (c[0].min(c[1]).min(c[2]), c[0].max(c[1]).max(c[2]));
+    if high - low < 12. {
+        return [168., 116., 255.];
+    }
+    // Neither black nor white is left in it, apart from a little so that blue stays readable.
+    c.map(|v| 60. + 195. * (v - low) / (high - low))
+}
 fn time(ms: u64) -> String {
     format!("{}:{:02}", ms / 60000, ms / 1000 % 60)
 }
 impl Canvas {
     fn new(scale: f32) -> Option<Self> {
+        Self::of(SIZE { cx: (W as f32 * scale) as i32, cy: (H as f32 * scale) as i32 }, scale)
+    }
+    /// Shows it in a layered window.
+    unsafe fn present(&self, hwnd: windows::Win32::Foundation::HWND, at: POINT, alpha: u8) -> bool {
+        let blend = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            BlendFlags: 0,
+            SourceConstantAlpha: alpha,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+        };
+        unsafe { UpdateLayeredWindow(hwnd, None, Some(&at), Some(&self.size), Some(self.dc), Some(&POINT::default()), COLORREF(0), Some(&blend), ULW_ALPHA).is_ok() }
+    }
+    /// Fills it with an animal, `unit` pixels for each of its own.
+    fn put_picture(&mut self, picture: &pets::Picture, unit: i32) {
+        let width = self.size.cx as usize;
+        let pixels = unsafe {
+            let _ = GdiFlush();
+            std::slice::from_raw_parts_mut(self.bits, width * self.size.cy as usize)
+        };
+        for (n, p) in pixels.iter_mut().enumerate() {
+            let c = picture[n / width / unit as usize][n % width / unit as usize];
+            *p = c.map_or(0, |[r, g, b]| u32::from_le_bytes([b, g, r, 255]))
+        }
+    }
+    /// The pixel look moves in a few steps, all others smoothly.
+    fn motion(&self, t: f32) -> f32 {
+        if self.look == IslandLook::Pixel { (t * 6.).round() / 6. } else { smooth(t) }
+    }
+    fn font(&self) -> windows::core::PCWSTR {
+        if self.look == IslandLook::Pixel { w!("Consolas") } else { w!("Segoe UI") }
+    }
+    fn of(size: SIZE, scale: f32) -> Option<Self> {
         unsafe {
-            let size = SIZE {
-                cx: (W as f32 * scale) as i32,
-                cy: (H as f32 * scale) as i32,
-            };
             let info = BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
                     biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -610,6 +742,8 @@ impl Canvas {
                 with_art: false,
                 expansion: 1.,
                 wide: 0.,
+                look: IslandLook::default(),
+                vivid: [255.; 3],
             })
         }
     }
@@ -637,7 +771,7 @@ impl Canvas {
                 CLIP_DEFAULT_PRECIS,
                 ANTIALIASED_QUALITY,
                 0,
-                w!("Segoe UI"),
+                self.font(),
             );
             let old = SelectObject(self.dc, font.into());
             SetTextColor(self.dc, COLORREF(color));
@@ -669,7 +803,7 @@ impl Canvas {
         let style = DT_SINGLELINE | DT_NOPREFIX | if rtl { DT_RTLREADING } else { DT_LEFT };
         unsafe {
             let saved = SaveDC(self.dc);
-            let font = CreateFontW(-(size * self.scale).round() as i32, 0, 0, 0, if bold { 650 } else { 450 }, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, 0, w!("Segoe UI"));
+            let font = CreateFontW(-(size * self.scale).round() as i32, 0, 0, 0, if bold { 650 } else { 450 }, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, 0, self.font());
             SelectObject(self.dc, font.into());
             SetTextColor(self.dc, COLORREF(u32::from_le_bytes([shade, shade, shade, 0])));
             let mut all = RECT::default();
@@ -704,6 +838,17 @@ impl Canvas {
             })
             .unwrap_or([115, 93, 185]);
         self.base.clear();
+        let look = self.look;
+        self.vivid = vivid(tint);
+        let strong = self.vivid;
+        // Dark enough for white words.
+        let deep = {
+            let light = 0.3 * strong[0] + 0.59 * strong[1] + 0.11 * strong[2];
+            strong.map(|v| v * (92. / light).min(1.))
+        };
+        // The pixel look is made of blocks.
+        let block = if look == IslandLook::Pixel { ((4. * self.scale).round() as i32).max(2) } else { 1 };
+        let radius = |k: f32| if look == IslandLook::Pixel { 14. + 6. * k } else { 25. + 23. * k };
         let k = self.expansion;
         let (half_w, half_h) = self.half();
         let cx = 230. - half_w + 33. * k;
@@ -711,15 +856,17 @@ impl Canvas {
         let side = 17. + 18. * k;
         for j in 0..self.size.cy {
             for i in 0..self.size.cx {
-                let x = (i as f32 + 0.5) / self.scale;
-                let y = (j as f32 + 0.5) / self.scale;
+                let at = |n: i32| (n / block * block) as f32 + block as f32 * 0.5;
+                let x = at(i) / self.scale;
+                let y = at(j) / self.scale;
                 if y > 14. + 2. * half_h || (x - 204.).abs() > half_w + 7. {
                     self.base.push(0);
                     continue;
                 }
-                let d = rounded(x - 204., y - (7. + half_h), half_w, half_h, 25. + 23. * k);
-                let edge = (0.5 - d * self.scale).clamp(0., 1.);
-                let shadow = 0.22 * (1. - d.max(0.) / 7.).max(0.).powi(2);
+                let d = rounded(x - 204., y - (7. + half_h), half_w, half_h, radius(k));
+                let edge = if block > 1 { (d <= 0.) as u8 as f32 } else { (0.5 - d * self.scale).clamp(0., 1.) };
+                let near = (1. - d.max(0.) / 7.).max(0.).powi(2);
+                let shadow = if block > 1 { 0. } else { 0.22 * near };
                 let shine = (1. - y / 202.).max(0.);
                 let glow = (1. - ((x - 55.) / 290.).powi(2) - ((y - 36.) / 190.).powi(2))
                     .max(0.)
@@ -728,8 +875,35 @@ impl Canvas {
                 let mut rgb = tint
                     .map(|c| 10. + 14. * shine.powi(3) + rim + c as f32 * (0.045 + 0.31 * glow));
                 let mut alpha = 0.89 + 0.05 * shine;
-                let mask = (0.5 - rounded(x - cx, y - cy, side, side, 8. + 6. * k) * self.scale)
+                match look {
+                    IslandLook::Glass => (),
+                    IslandLook::Night => {
+                        rgb = [7. + rim * 0.18; 3];
+                        alpha = 0.98
+                    }
+                    IslandLook::Cover => {
+                        let light = 0.72 + 0.5 * glow;
+                        rgb = deep.map(|c| (c * light + rim * 0.6).min(255.));
+                        alpha = 0.97
+                    }
+                    IslandLook::Pixel => {
+                        // A frame of one block, and stripes like those of an old screen.
+                        let frame = d > -(block as f32 + 0.5) / self.scale;
+                        let stripe = if j / block % 2 == 0 { 26. } else { 20. };
+                        rgb = if frame { strong } else { [stripe, stripe, stripe + 14.] };
+                        alpha = 1.
+                    }
+                    IslandLook::Neon => {
+                        let line = (1.7 - (d + 0.9).abs()).clamp(0., 1.);
+                        let inner = (1. + d / 16.).clamp(0., 1.).powi(2) * 0.34;
+                        rgb = strong.map(|c| 7. + (c - 7.) * line.max(inner));
+                        alpha = 0.95 + 0.05 * line
+                    }
+                }
+                let corner = if look == IslandLook::Pixel { 0. } else { 8. + 6. * k };
+                let mask = (0.5 - rounded(x - cx, y - cy, side, side, corner) * self.scale)
                     .clamp(0., 1.);
+                let mask = if block > 1 { mask.round() } else { mask };
                 if mask > 0. {
                     let cover = if let Some(pic) = art {
                         pic.get_pixel(
@@ -747,7 +921,10 @@ impl Canvas {
                     alpha += (1. - alpha) * mask;
                 }
                 self.base.push(if edge == 0. {
-                    pixel([0.; 3], shadow)
+                    match look {
+                        IslandLook::Neon => pixel(strong, 0.5 * near),
+                        _ => pixel([0.; 3], shadow),
+                    }
                 } else {
                     pixel(rgb, alpha * edge)
                 });
@@ -848,8 +1025,11 @@ impl Canvas {
             }
         }
         let progress = position as f32 / song.duration.max(1) as f32;
-        let mut paint =
-            |cx: f32, cy: f32, w: f32, h: f32, opacity: f32, dist: &dyn Fn(f32, f32) -> f32| {
+        // The bars and the timeline have the color of a neon light, everything else is white.
+        let lamp = if self.look == IslandLook::Neon { self.vivid } else { [255.; 3] };
+        let square = self.look == IslandLook::Pixel;
+        let mut paint_in =
+            |[red, green, blue]: [f32; 3], cx: f32, cy: f32, w: f32, h: f32, opacity: f32, dist: &dyn Fn(f32, f32) -> f32| {
                 for j in ((cy - h - 1.) * scale) as usize..((cy + h + 1.) * scale).ceil() as usize {
                     for i in
                         ((cx - w - 1.) * scale) as usize..((cx + w + 1.) * scale).ceil() as usize
@@ -864,24 +1044,28 @@ impl Canvas {
                             .clamp(0., 1.);
                         if a > 0. {
                             let p = &mut pixels[j * width + i];
-                            *p = u32::from_le_bytes(
-                                p.to_le_bytes()
-                                    .map(|v| (v as f32 + (255 - v) as f32 * a) as u8),
-                            );
+                            let ink = [blue, green, red, 255.];
+                            let old = p.to_le_bytes();
+                            *p = u32::from_le_bytes(std::array::from_fn(|n| (old[n] as f32 + (ink[n] - old[n] as f32) * a) as u8));
                         }
                     }
                 }
             };
-        let mut pill = |x, y, w, h, r, a| paint(x, y, w, h, a, &|u, v| rounded(u, v, w, h, r));
+        let mut pill = |color: [f32; 3], x: f32, y: f32, w: f32, h: f32, r: f32, a: f32| {
+            let r = if square { 0. } else { r };
+            paint_in(color, x, y, w, h, a, &|u, v| rounded(u, v, w, h, r))
+        };
+        let white = [255.; 3];
         if reveal > 0. {
             let half = BAR_WIDTH / 2. - inset;
-            pill(204., bar_y, half, 3., 3., 0.2);
+            pill(white, 204., bar_y, half, 3., 3., 0.2);
             let fill = (half * progress).max(3.);
-            pill(204. - half + fill, bar_y, fill, 3., 3., 0.9);
+            pill(lamp, 204. - half + fill, bar_y, fill, 3., 3., 0.9);
         }
         for n in 0..5 {
             let pulse = if playing && !song.reduce {
-                (age * 7. + n as f32 * 2.).sin() * 3.
+                let wave = (age * 7. + n as f32 * 2.).sin() * 3.;
+                if square { (wave / 2.).round() * 2. } else { wave }
             } else {
                 0.
             };
@@ -891,6 +1075,7 @@ impl Canvas {
                 2.
             };
             pill(
+                lamp,
                 243. + 102. * k + more + 6. * n as f32,
                 32. + 28. * k,
                 1.8,
@@ -904,6 +1089,7 @@ impl Canvas {
         }
         if let Some(c) = hover {
             pill(
+                white,
                 match c {
                     Command::Previous => 116.,
                     Command::Next => 292.,
@@ -918,11 +1104,11 @@ impl Canvas {
         }
         if playing {
             for x in [197., 211.] {
-                pill(x, controls_y, 4.6, 15., 2.4, 1.)
+                pill(white, x, controls_y, 4.6, 15., 2.4, 1.)
             }
         }
         let mut triangle = |x, dir: f32, size: f32| {
-            paint(x, controls_y, size, size, 1., &|u, v| {
+            paint_in(white, x, controls_y, size, size, 1., &|u, v| {
                 (-u * dir - size * 0.72).max((v.abs() + 0.62 * u * dir - size * 0.55) * 0.85) - 1.
             })
         };
@@ -983,6 +1169,7 @@ fn render_card() {
         reduce: false,
         size: 0,
         pinned: false,
+        style: Style::default(),
         generation: 0,
     };
     let source = match std::env::var("NETHIFY_ISLAND_SAMPLE") {
@@ -1071,6 +1258,86 @@ fn render_card() {
     }
 }
 #[test]
+fn every_look_stays_inside_and_differs() {
+    let art = image::load_from_memory(include_bytes!("../../../assets/nethify_logo_512.png")).unwrap();
+    let art = art.resize_to_fill(160, 160, image::imageops::FilterType::Triangle).to_rgb8();
+    let song = Song { title: "Midnight Drive".into(), artist: "Nethify".into(), duration: 173000, art: None, reduce: false, size: 0, pinned: true, style: Style::default(), generation: 0 };
+    let mut seen = std::collections::HashSet::new();
+    let mut sheet = image::RgbImage::from_fn(612, 5 * 330, |x, y| image::Rgb([60 + (x / 9) as u8, 70 + (y / 20) as u8, 130]));
+    for (n, look) in IslandLook::ALL.into_iter().enumerate() {
+        for scale in [0.5, 0.625, 1., 1.5] {
+            let mut top = 0;
+            for k in [0., 0.5, 1.] {
+                let mut canvas = Canvas::new(scale).unwrap();
+                (canvas.look, canvas.expansion) = (look, k);
+                canvas.render(&song, Some(&art), 64000, true, None, 1., None);
+                let data = unsafe { std::slice::from_raw_parts(canvas.bits, canvas.base.len()) };
+                assert!(data.iter().zip(&canvas.base).all(|(p, b)| *b != 0 || *p == 0), "{look:?} {scale} {k}");
+                // A layered window wants its colors multiplied with their alpha.
+                assert!(canvas.base.iter().map(|p| p.to_le_bytes()).all(|[b, g, r, a]| r.max(g).max(b) <= a), "{look:?} {scale} {k}");
+                if scale == 1. && k == 1. {
+                    assert!(seen.insert(data.to_vec()), "{look:?}")
+                }
+                if scale != 1.5 || k == 0.5 {
+                    continue;
+                }
+                let w = canvas.size.cx as u32;
+                for (i, p) in data.iter().enumerate() {
+                    let (x, y) = (i as u32 % w, i as u32 / w + top + n as u32 * 330);
+                    let [b, g, r, a] = p.to_le_bytes();
+                    if a > 0 && y < sheet.height() {
+                        let under = sheet.get_pixel(x, y).0;
+                        let fg = [r, g, b];
+                        sheet.put_pixel(x, y, image::Rgb(std::array::from_fn(|c| (fg[c] as u32 + under[c] as u32 * (255 - a as u32) / 255).min(255) as u8)))
+                    }
+                }
+                top += 85
+            }
+        }
+    }
+    if let Some(file) = std::env::var_os("NETHIFY_ISLAND_LOOKS") {
+        sheet.save(file).unwrap()
+    }
+}
+#[test]
+fn the_animals_stand_on_both_sides_of_the_card() {
+    let style = Style { pets: Pets::Both, ..Default::default() };
+    unsafe {
+        let mut stage = Stage::new(style, 0.5);
+        let card = || Rect4 { middle: 400., half: 42., bottom: 31., top: 0 };
+        let far = POINT { x: 5000, y: 5000 };
+        stage.show(card(), 1., 255, true, Instant::now(), far, false);
+        let place = |a: &Actor| {
+            let mut r = RECT::default();
+            GetWindowRect(a.hwnd, &mut r).unwrap();
+            assert!(IsWindowVisible(a.hwnd).as_bool());
+            r
+        };
+        let [cat, dog] = [0, 1].map(|n| place(&stage.actors[n]));
+        assert!(cat.right <= 358 && dog.left >= 442, "{cat:?} {dog:?}");
+        // A jump of three pixels stays on the screen.
+        assert!(cat.bottom == dog.bottom && cat.bottom - 19 * stage.unit >= 0, "{cat:?}");
+        // The pointer on the dog makes only the dog happy.
+        let on = POINT { x: dog.left + 20, y: dog.bottom - 10 };
+        let before = stage.actors[0].seen.as_ref().unwrap().0;
+        stage.show(card(), 1., 255, false, stage.start, on, true);
+        assert!(stage.actors[1].seen.as_ref().unwrap().0 == pets::draw(Pet::Dog, Coat::default(), pets::Mood::Happy, 0., true, true));
+        assert!(stage.actors[0].seen.as_ref().unwrap().0 != before || before == pets::draw(Pet::Cat, Coat::default(), pets::Mood::Waits, 0., true, false));
+    }
+}
+#[test]
+fn an_animal_fills_its_window() {
+    let picture = pets::draw(Pet::Cat, Coat::default(), pets::Mood::Waits, 0., true, false);
+    let mut canvas = Canvas::of(SIZE { cx: 72, cy: 72 }, 1.).unwrap();
+    canvas.put_picture(&picture, 3);
+    let data = unsafe { std::slice::from_raw_parts(canvas.bits, 72 * 72) };
+    for (y, x) in (0..24).flat_map(|y| (0..24).map(move |x| (y, x))) {
+        let alpha = data[(y * 3 + 1) * 72 + x * 3 + 1] >> 24;
+        assert_eq!(alpha == 255, picture[y][x].is_some());
+        assert!(alpha == 255 || alpha == 0)
+    }
+}
+#[test]
 fn the_line_that_is_sung_is_found() {
     let line = |from, until, words: &str| SungLine { from, until, words: words.into() };
     let lines = [line(1000, 2000, "a"), line(2000, 3000, "b"), line(9000, 9500, "c")];
@@ -1079,7 +1346,7 @@ fn the_line_that_is_sung_is_found() {
 }
 #[test]
 fn a_line_opens_the_small_card_and_stays_inside() {
-    let song = Song { title: "Talk".into(), artist: "Yeat".into(), duration: 173000, art: None, reduce: false, size: 0, pinned: true, generation: 0 };
+    let song = Song { title: "Talk".into(), artist: "Yeat".into(), duration: 173000, art: None, reduce: false, size: 0, pinned: true, style: Style::default(), generation: 0 };
     let long = "A line that is much too long for the small card and has to move along while it is sung";
     let lines = ["Every lamp", long, "東京の空", "שלום לכולם"];
     for scale in [0.5, 0.625, 1., 1.5, 2.25] {

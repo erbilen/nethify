@@ -957,6 +957,22 @@ pub struct Extras {
     pub no_island_lyrics: bool,
     #[serde(default)]
     pub island_size: Option<u16>,
+    #[serde(default)]
+    pub island_look: IslandLook,
+    /// Who stands next to the island.
+    #[serde(default)]
+    pub pets: pets::Pets,
+    pub cat: pets::Coat,
+    pub dog: pets::Coat,
+    /// The page for OBS, see [`obs`], and whether it goes without lyrics.
+    pub obs: bool,
+    pub obs_no_lyrics: bool,
+    /// The clock and the song on the whole screen when nobody is there, after so many minutes.
+    pub ambient: bool,
+    pub ambient_minutes: Option<u16>,
+    /// What changes while a game runs, and how it was before the one that runs now.
+    pub games: Vec<game::GameProfile>,
+    pub game_before: Option<game::Before>,
     #[serde(default = "normal_size")]
     pub duck_level: usize,
     pub duck_apps: std::collections::BTreeMap<String, bool>,
@@ -969,6 +985,20 @@ pub struct Extras {
     /// Folder track downloads are saved to. `None` means the system Downloads folder.
     #[serde(default)]
     pub download_dir: Option<String>,
+}
+/// Shape, color and motion of the Dynamic Island.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum IslandLook {
+    #[default]
+    Glass,
+    Night,
+    Cover,
+    Pixel,
+    Neon,
+}
+impl IslandLook {
+    #[cfg(any(windows, feature = "lab"))]
+    pub const ALL: [Self; 5] = [Self::Glass, Self::Night, Self::Cover, Self::Pixel, Self::Neon];
 }
 fn normal_size() -> usize {
     1
@@ -1178,8 +1208,13 @@ pub struct View {
     pub ambilight: shell::Beat,
     /// Since when the hint about the themes is there.
     pub theme_hint_at: Option<f64>,
-    #[cfg(windows)]
     pub sung: verse::Sung,
+    pub obs: Option<(Option<obs::Server>, Instant)>,
+    pub ambient: Option<ambient::Ambient>,
+    /// When something was last pressed or moved in the window.
+    pub touched: f64,
+    /// The playlist of a game that waits for its songs, and since when.
+    pub game_list: Option<(Route, Instant)>,
     /// The song that went into the played ones last.
     pub played_last: String,
     /// The button the player menu grows from, and whether volume is in reach without it.

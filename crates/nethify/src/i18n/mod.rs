@@ -354,6 +354,11 @@ fn count_in(language: Language, n: u64) -> String {
     }
 }
 
+/// Words that are only in English and Turkish so far. Other languages get the English ones.
+pub fn said(english: &'static str, turkish: &'static str) -> &'static str {
+    if current() == Language::Turkish { turkish } else { english }
+}
+
 /// A date in the numbers of the current language, with its year if there is one.
 pub fn format_date(year: Option<&str>, month: usize, day: usize) -> String {
     date_in(current(), year, month, day)

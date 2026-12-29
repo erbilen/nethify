@@ -10165,3 +10165,116 @@ async fn the_license_opens_in_the_settings() {
     w.click(tr("Hide"));
     assert!(!w.desk().v.show_license);
 }
+
+/// The clock and the song on the whole screen, how it comes and how it goes.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn ambient_screen() {
+    for (n, size) in [(1600, 900), (1000, 640), (2560, 1080)].into_iter().enumerate() {
+        let mut w = Walk::playing(size).await;
+        w.app.0.set_skin(&mut w.host.ctx, [Skin::Spotify, Skin::Apple, Skin::Glass][n]);
+        w.go(list("m_rain")).await;
+        let Walk { host, app, .. } = &mut w;
+        app.0.open_ambient(&mut host.ctx);
+        w.wait().await;
+        w.frames(120);
+        w.save(&format!("ambient-{n}"));
+        assert!(w.desk().v.ambient.is_some() && w.desk().v.fullscreen);
+        assert!(w.find("Play").is_none(), "the page is not below it");
+        // A small shake of the table is nobody.
+        w.at(vec2(300., 300.));
+        w.at(vec2(302., 301.));
+        w.frames(3);
+        assert!(w.desk().v.ambient.is_some());
+        if n == 0 {
+            w.at(vec2(360., 300.))
+        } else {
+            w.tap(Key::Space)
+        }
+        w.frames(3);
+        assert!(w.desk().v.ambient.is_none() && !w.desk().v.fullscreen);
+        assert!(!w.desk().audio.is_playing(), "the key only closes it");
+        w.wait().await;
+        w.save(&format!("ambient-{n}-after"));
+    }
+    // It comes by itself, but only while music plays.
+    let mut w = Walk::playing((1200, 800)).await;
+    w.desk().extra.ambient = true;
+    let Walk { host, app, .. } = &mut w;
+    app.0.v.touched = host.ctx.time - 1000.;
+    app.0.ambient_tick(&mut host.ctx, None);
+    assert!(app.0.v.ambient.is_none());
+    let mut audio = (*app.0.audio).clone();
+    (audio.paused, audio.playing) = (false, true);
+    app.0.audio = Arc::new(audio);
+    app.0.ambient_tick(&mut host.ctx, None);
+    assert!(app.0.v.ambient.is_some());
+}
+
+/// The settings of the overlay, the ambient screen, the games, and the island with its animals.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn new_settings() {
+    use crate::{game::GameProfile, pets::{Coat, Pets}};
+    for (tag, language) in [("en", Language::English), ("tr", Language::Turkish)] {
+        let mut w = Walk::playing((1200, 1100)).await;
+        i18n::set(language);
+        let d = w.desk();
+        d.extra.island = true;
+        d.extra.pets = Pets::Both;
+        (d.extra.cat, d.extra.dog) = (Coat { breed: 1, fur: 0 }, Coat { breed: 2, fur: 0 });
+        d.extra.obs = true;
+        d.extra.ambient = true;
+        d.extra.games = vec![GameProfile { app: "valorant.exe".into(), volume: Some(0.4), eq: Some(2), ..Default::default() }];
+        d.pretend_games(&["minecraft.exe"]);
+        let turkish = language == Language::Turkish;
+        w.go(Route::Settings).await;
+        w.scroll_to(if turkish { "Boştayken ortam ekranı" } else { "Ambient screen when idle" }, 120.).await;
+        w.save(&format!("settings-new-{tag}"));
+        w.scroll_to(if turkish { "Adresi kopyala" } else { "Copy address" }, 500.).await;
+        w.save(&format!("settings-obs-{tag}"));
+        w.adjust().await;
+        w.scroll_to(if turkish { "Piksel" } else { "Pixel" }, 200.).await;
+        w.save(&format!("settings-island-{tag}"));
+        i18n::set(Language::English);
+    }
+}
+
+/// A game begins with its playlist, volume and equalizer, and leaves the last two as they were.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn game_profiles() {
+    use crate::game::GameProfile;
+    use std::collections::BTreeSet;
+    let mut w = Walk::playing((1200, 800)).await;
+    let none = BTreeSet::new();
+    let on: BTreeSet<String> = ["valorant.exe".to_owned()].into();
+    let road = list("m_road");
+    let d = w.desk();
+    d.set_volume_active(0.8);
+    let (volume, eq) = (d.audio.volume, d.extra.profile());
+    d.extra.games = vec![GameProfile { app: "valorant.exe".into(), list: road.uri().into(), volume: Some(0.3), eq: Some(3), ..Default::default() }];
+    d.game_change(&none);
+    assert!(d.extra.game_before.is_none());
+    d.game_change(&on);
+    w.wait().await;
+    assert!((w.desk().audio.volume - 0.3).abs() < 0.02, "{}", w.desk().audio.volume);
+    assert!(w.desk().extra.profile() != eq && w.desk().extra.eq_enabled);
+    for _ in 0..20 {
+        w.desk().start_game_list();
+        w.wait().await;
+    }
+    assert!(w.desk().v.game_list.is_none() && w.desk().audio.is_context_active(road.uri()), "the playlist began");
+    w.desk().game_change(&none);
+    w.wait().await;
+    assert!((w.desk().audio.volume - volume).abs() < 0.02, "{} {volume}", w.desk().audio.volume);
+    assert!(w.desk().extra.profile() == eq && w.desk().extra.game_before.is_none());
+    // What the listener changes during the game stays.
+    w.desk().game_change(&on);
+    w.wait().await;
+    w.desk().set_volume_active(0.55);
+    w.wait().await;
+    w.desk().game_change(&none);
+    w.wait().await;
+    assert!((w.desk().audio.volume - 0.55).abs() < 0.02, "{}", w.desk().audio.volume);
+}

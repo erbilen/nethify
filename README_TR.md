@@ -36,6 +36,10 @@ Uzantı yalnızca tarayıcıda açılan Spotify kullanıcı profillerini yönlen
 
 - **Görünüm → Ambilight** ile pencerenin kenarlarını çalan şarkının kapak rengiyle aydınlat. Hareketi azalt seçeneği açıkken renk beklemeden değişir.
 - **Görünüm → Dynamic Island** altında **Geçici** veya **Sürekli** modunu seç. Geçici kart şarkı değişince açılır. Sürekli modda küçük kapsülün üzerine gelerek kartı genişlet. İlerleme çubuğuna tıklayarak veya sürükleyerek şarkıda istediğin yere geç. İki mod da yalnızca masaüstünde, Nethify’da ve Chrome, Discord, VS Code gibi desteklenen uygulamalarda görünür. Windows bildirimleri engellediğinde kart gizlenir.
+- **Görünüm → Dynamic Island tarzı** ile Cam, Gece, Kapak, Piksel veya Neon görünümünü seç. **Piksel hayvanlar** adanın yanına kedi, köpek ya da ikisini koyar; cinslerini ve renklerini ayrı ayrı seçebilirsin.
+- **Ayarlar → Ortam ekranı** müzik çalarken bilgisayar boşta kalınca saati, kapağı ve sözleri tam ekran gösterir.
+- **Ayarlar → Oyun profilleri** seçtiğin oyunla birlikte bir çalma listesi, ses seviyesi ve ekolayzer başlatır. Oyun kapanınca ses ve ekolayzer eski hâline döner (Windows).
+- **Ayarlar → OBS ile yayın** çalan şarkıyı yayınında gösterir. Verilen adresi OBS’e Tarayıcı kaynağı olarak ekle.
 - Profilinde siyah banner’ın sağ üstündeki kaleme veya **… → Profili düzenle** seçeneğine tıkla. Fotoğraf ve banner değişiklikleri hemen kaydedilir, yalnızca bu cihazda görünür. Yerel fotoğrafı kaldırınca Spotify fotoğrafın geri gelir. Banner için geniş bir görsel (yaklaşık 4:1) seç.
 
 - Kitaplıkta bir liste menüsünden **Listeleri karıştır** seçeneğini aç. En az iki liste seç. Üç pay seçeneğinin ağırlıkları 1, 2 ve 4. Sıraya en fazla 500 farklı şarkı eklenir.
