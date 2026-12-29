@@ -1191,6 +1191,11 @@ impl<A: App> Host<A> {
                         }
                     }
                     if let Some(l) = &self.live {
+                        // Something else than winit may have hidden the window. winit still takes it for a
+                        // visible one then, and would not show it.
+                        if cfg!(windows) && l.window.is_visible() == Some(false) {
+                            l.window.set_visible(false);
+                        }
                         l.window.set_visible(true);
                         l.window.set_minimized(false);
                         l.window.focus_window();
