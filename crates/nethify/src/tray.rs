@@ -6,6 +6,8 @@ pub enum Command {
     Hide,
     Toggle,
     ToggleLike,
+    #[cfg(windows)]
+    IslandSeek(u64, u64),
     Next,
     Previous,
     #[cfg_attr(windows, allow(dead_code))]

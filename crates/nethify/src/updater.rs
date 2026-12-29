@@ -1086,7 +1086,7 @@ impl Updater {
         }
         let release = self.offer.clone().unwrap();
         let screen = ctx.screen;
-        let area = Rect::from_center_size(screen.center(), vec2(446., 274.));
+        let area = Rect::from_center_size(screen.center(), vec2(410_f32.min((screen.width() - 28.).max(240.)), 232.));
         let layer = ctx.layer(Id::new("update-modal-scrim"), Order::Modal);
         ctx.interact(
             Id::new("update-modal-block"),
@@ -1098,7 +1098,7 @@ impl Updater {
         {
             let mut p = ctx.painter(layer, screen);
             // Keep the Apple Music profile notification legible behind the modal.
-            p.fill(screen, 0., Color::black(0.38 * t));
+            p.fill(screen, 0., Color::black(0.16 * t));
         }
         let panel_rect = area.scale_from_center(1. - 0.05 * (1. - t), 1. - 0.05 * (1. - t));
         let mut clicked_primary = false;
@@ -1120,30 +1120,35 @@ impl Updater {
             .transfer
             .as_ref()
             .is_some_and(|t| t.progress.paused.load(Ordering::Relaxed));
-        Panel::new(("update-modal", self.opened.to_bits()), panel_rect)
+        let ink = text_color();
+        let dark = ink.luma() > 0.5;
+        // The sheet uses the same lens as the selected segment, with a little
+        // backdrop blur to separate the modal text from the page underneath.
+        let glass = Material {
+            blur: 4.,
+            depth: 12.,
+            rim_width: 0.85,
+            inner_glow: 0.09,
+            shadow_radius: 22.,
+            shadow: 0.15,
+            glass_tint_response: 0.3,
+            dark_range: (0.035, 0.72),
+            light_range: (0.40, 1.),
+            // Only adjust contrast. The scene behind the panel supplies all colour.
+            tint: Some(if dark { Color::black(0.12) } else { Color::white(0.24) }),
+            ..update_lens(ctx.theme.lens)
+        };
+        ctx.with_backdrop_glass(|ctx| Panel::new(("update-modal", self.opened.to_bits()), panel_rect)
             .presence(t)
             .order(Order::Popup)
             .padding(0.)
-            .corner(30.)
+            .corner(32.)
+            .material(glass)
             .show(ctx, |ui| {
                 ui.opacity = t;
                 let full = ui.available();
-                ui.painter().gradient(
-                    full,
-                    30.,
-                    Color::hex(0x2a335f).fade(0.76),
-                    Color::hex(0x0b0c1a).fade(0.86),
-                    vec2(0.16, 1.),
-                );
-                ui.painter().stroke(full, 30., 1., Color::white(0.17));
-                // Soft top highlight like the FearLink update glass.
-                ui.painter().gradient(
-                    rect(full.left() + 28., full.top() + 1., full.width() - 56., 70.),
-                    0.,
-                    Color::hex(0x7b9aff).fade(0.10),
-                    Color::TRANSPARENT,
-                    vec2(0., 1.),
-                );
+                ui.painter().gradient(full, 32., Color::white(0.045),
+                    Color::TRANSPARENT, vec2(0.3, 1.));
                 center(
                     ui,
                     sub(full, 16., 24., full.width() - 32., 40.),
@@ -1152,9 +1157,9 @@ impl Updater {
                         crate::i18n::Language::English => "Update required",
                         _ => tr("Update Available"),
                     },
-                    27.,
+                    23.,
                     Weight::Bold,
-                    WHITE,
+                    ink,
                 );
                 let detail = if downloading {
                     format!(
@@ -1188,7 +1193,7 @@ impl Updater {
                     &detail,
                     14.5,
                     Weight::Medium,
-                    Color::white(0.64),
+                    ink.fade(0.8),
                 );
                 let primary_label = if downloading {
                     if paused {
@@ -1203,21 +1208,22 @@ impl Updater {
                 } else {
                     tr("Update Now")
                 };
-                clicked_primary = update_primary(
+                clicked_primary = primary_control(
                     ui,
-                    sub(full, 26., 112., full.width() - 52., 58.),
+                    sub(full, 32., 100., full.width() - 64., 58.),
                     primary_label,
                     downloading,
                     fraction,
                     paused,
+                    true,
                 );
-                center(ui, sub(full, 16., 188., full.width() - 32., 42.),
+                center(ui, sub(full, 16., 166., full.width() - 32., 42.),
                     match crate::i18n::current() {
                         crate::i18n::Language::Turkish => "Devam etmek için Nethify’ı güncelle.",
                         crate::i18n::Language::English => "Update to continue using Nethify.",
                         _ => tr("Update & Restart"),
-                    }, 14., Weight::Medium, WHITE);
-            });
+                    }, 14., Weight::Medium, ink.fade(0.82));
+            }));
         if clicked_primary && open {
             if let Some(t) = &self.transfer {
                 let now_paused = !t.progress.paused.load(Ordering::Relaxed);
@@ -1247,13 +1253,39 @@ impl Updater {
     }
 }
 
+fn update_lens(mut lens: Material) -> Material {
+    // Match rust-glass widgets/segmented.rs. The face is drawn below the lens.
+    lens.tint = None;
+    lens.blur = 0.;
+    lens.refraction *= 0.72;
+    lens.depth *= 0.55;
+    lens.dispersion *= 0.06;
+    lens.dark_edge *= 0.10;
+    lens.inner_glow *= 0.48;
+    lens.rim *= 0.8;
+    lens.shadow *= 0.48;
+    lens.shadow_tint *= 0.3;
+    lens.saturation = 1.;
+    lens.light_range.0 = 0.;
+    lens.dark_range.0 = 0.;
+    lens.rim_base = 0.3;
+    lens
+}
+
 pub(super) fn update_primary(
+    ui: &mut Ui, slot: Rect, label: &str, downloading: bool, progress: f32, paused: bool,
+) -> bool {
+    primary_control(ui, slot, label, downloading, progress, paused, false)
+}
+
+fn primary_control(
     ui: &mut Ui,
     slot: Rect,
     label: &str,
     downloading: bool,
     progress: f32,
     paused: bool,
+    liquid: bool,
 ) -> bool {
     let id = ui.make_id("update-primary");
     let t = ui
@@ -1290,7 +1322,15 @@ pub(super) fn update_primary(
     // The surface goes while the button closes around the progress.
     let opacity = ui.opacity;
     ui.opacity = opacity * (1. - t);
-    let (gel, words) = bezel(ui, &response, Tone::Main, 1.);
+    let (gel, words) = if liquid {
+        let gel = rust_glass::widgets::press::PressEffect::update(ui.ctx, &response, ui.enabled as u8 as f32);
+        let face = Color::WHITE.lerp(Color::gray(0.42), ui.surface.darkness());
+        ui.opacity = opacity;
+        ui.painter().fill(gel.rect, Corner::Capsule, face.fade(if response.hovered { 0.72 } else { 0.50 }));
+        (gel, text_color())
+    } else {
+        bezel(ui, &response, Tone::Main, 1.)
+    };
     ui.opacity = opacity;
     {
         let mut p = ui.painter();
@@ -1318,6 +1358,12 @@ pub(super) fn update_primary(
     if t < 0.6 {
         let alpha = ((0.6 - t) / 0.6).clamp(0., 1.);
         button_words(ui, r, &gel, label, None, 17., Weight::Semibold, words.fade(alpha));
+    }
+    if liquid {
+        let mut glass = Glass::new(gel.rect, Corner::Capsule, update_lens(ui.ctx.theme.lens));
+        glass.darkness = ui.ctx.theme.darkness();
+        gel.apply(&mut glass);
+        ui.painter().glass(&glass);
     }
     ui.focus_ring(id, r, Corner::Capsule);
     response.clicked()

@@ -33,7 +33,7 @@ Uzantı yalnızca tarayıcıda açılan Spotify kullanıcı profillerini yönlen
 ## Müzik ve listeler
 
 - **Görünüm → Ambilight** ile pencerenin kenarlarını çalan şarkının kapak rengiyle aydınlat. Hareketi azalt seçeneği açıkken renk beklemeden değişir.
-- **Görünüm → Dynamic Island** ile Windows’ta şarkı değişince ekranın üstünde şarkı ve sanatçı adını gör. Bildirim masaüstünde, Nethify’da ve Chrome, Discord, VS Code gibi tanınan uygulamalarda görünür. Tanınmayan pencerelerde ve Windows bildirimleri engellediğinde gösterilmez.
+- **Görünüm → Dynamic Island** altında **Geçici** veya **Sürekli** modunu seç. Geçici kart şarkı değişince açılır. Sürekli modda küçük kapsülün üzerine gelerek kartı genişlet. İlerleme çubuğuna tıklayarak veya sürükleyerek şarkıda istediğin yere geç. İki mod da yalnızca masaüstünde, Nethify’da ve Chrome, Discord, VS Code gibi desteklenen uygulamalarda görünür. Windows bildirimleri engellediğinde kart gizlenir.
 - Kendi profilinde **Profil banner’ı seç** ile bu cihazda kullanılacak bir görsel ekle. Geniş bir görsel (yaklaşık 4:1) seç. Nethify görseli ortadan kırpar ve Spotify’a yüklemez.
 
 - Kitaplıkta bir liste menüsünden **Listeleri karıştır** seçeneğini aç. En az iki liste seç. Üç pay seçeneğinin ağırlıkları 1, 2 ve 4. Sıraya en fazla 500 farklı şarkı eklenir.

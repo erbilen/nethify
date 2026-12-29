@@ -8,10 +8,11 @@ use std::{
     sync::{mpsc, Mutex},
     time::{Duration, Instant},
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows::{
     core::w,
     Win32::{
-        Foundation::{COLORREF, HWND, POINT, RECT, SIZE},
+        Foundation::{COLORREF, POINT, RECT, SIZE},
         Graphics::Gdi::*,
         UI::{
             HiDpi::GetDpiForWindow,
@@ -22,11 +23,20 @@ use windows::{
 };
 const W: i32 = 408;
 const H: i32 = 218;
+const CARD_SCALE: f32 = 0.5;
+const BAR_LEFT: f32 = 98.;
+const BAR_WIDTH: f32 = 212.;
+fn over_bar(x: f32, y: f32) -> bool {
+    (BAR_LEFT - 6. ..=BAR_LEFT + BAR_WIDTH + 6.).contains(&x) && (101. ..=135.).contains(&y)
+}
 #[derive(Default)]
 struct State {
     uri: String,
+    changes: Option<mpsc::Sender<Song>>,
+    missing: Option<Instant>,
     generation: u64,
     enabled: bool,
+    pinned: bool,
     playing: bool,
     position: u64,
     updated: Option<Instant>,
@@ -38,6 +48,7 @@ struct Song {
     duration: u64,
     art: Option<String>,
     reduce: bool,
+    pinned: bool,
     generation: u64,
 }
 pub fn sync(d: &Desk) {
@@ -48,19 +59,37 @@ pub fn sync(d: &Desk) {
         .as_ref()
         .filter(|_| d.extra.island && (a.playing || a.paused))
     else {
+        // Loading the next track can temporarily clear now_playing.
+        if d.extra.island
+            && s.enabled
+            && (a.audio_loading
+                || s.missing.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(6))
+        {
+            s.playing = false;
+            return;
+        }
+        s.changes = None;
         if s.enabled {
             s.enabled = false;
             s.generation += 1;
         }
         return;
     };
+    s.missing = None;
     let playing = a.is_playing();
     if s.position != a.position_ms || s.playing != playing || s.uri != t.uri {
         s.position = a.position_ms;
         s.updated = Some(Instant::now());
         s.playing = playing;
     }
-    if !playing || (s.enabled && s.uri == t.uri) {
+    let pinned = d.extra.island_pinned;
+    if s.pinned != pinned {
+        s.pinned = pinned;
+        s.changes = None;
+        s.enabled = false;
+        s.generation += 1;
+    }
+    if (!playing && !pinned) || (s.enabled && s.uri == t.uri) {
         return;
     }
     s.enabled = true;
@@ -76,9 +105,21 @@ pub fn sync(d: &Desk) {
         },
         art: t.art.pick(300),
         reduce: d.extra.reduce,
+        pinned,
         generation: s.generation,
     };
-    std::thread::spawn(move || unsafe { show(song) });
+    // Keep the existing HWND, hover state and animation when skipping.
+    let song = if let Some(changes) = &s.changes {
+        match changes.send(song) {
+            Ok(()) => return,
+            Err(err) => err.0,
+        }
+    } else {
+        song
+    };
+    let (tx, rx) = mpsc::channel();
+    s.changes = Some(tx);
+    std::thread::spawn(move || unsafe { show(song, rx) });
 }
 
 fn cover(url: &str) -> Option<image::RgbImage> {
@@ -113,7 +154,64 @@ fn button(x: i32, y: i32) -> Option<Command> {
     }
 }
 
-unsafe fn show(song: Song) {
+pub fn current(generation: u64) -> bool {
+    STATE.lock().unwrap().generation == generation
+}
+pub fn stop() {
+    let mut state = STATE.lock().unwrap();
+    state.generation += 1;
+    state.enabled = false;
+    state.changes = None;
+}
+fn seek_ms(x: f32, duration: u64) -> u64 {
+    (((x - BAR_LEFT) / BAR_WIDTH).clamp(0., 1.) * duration as f32).round() as u64
+}
+struct Cover {
+    art: Option<image::RgbImage>,
+    loading: Option<mpsc::Receiver<image::RgbImage>>,
+}
+impl Cover {
+    fn start(url: Option<String>) -> Self {
+        let loading = url.map(|url| {
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                if let Some(pic) = cover(&url) {
+                    let _ = tx.send(pic);
+                }
+            });
+            rx
+        });
+        Self { art: None, loading }
+    }
+}
+unsafe fn show(mut song: Song, changes: mpsc::Receiver<Song>) {
+    let mut cover = Cover::start(song.art.clone());
+    loop {
+        {
+            let state = STATE.lock().unwrap();
+            if state.generation != song.generation {
+                let Some(next) = changes
+                    .try_iter()
+                    .last()
+                    .filter(|s| s.generation == state.generation)
+                else {
+                    return;
+                };
+                drop(state);
+                song = next;
+                cover = Cover::start(song.art.clone());
+            }
+        }
+        unsafe {
+            display(&mut song, &changes, &mut cover);
+        }
+        if !song.pinned {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(180));
+    }
+}
+unsafe fn display(song: &mut Song, changes: &mpsc::Receiver<Song>, cover: &mut Cover) {
     unsafe {
         let front = GetForegroundWindow();
         let mut pid = 0;
@@ -121,6 +219,9 @@ unsafe fn show(song: Song) {
         if pid != std::process::id()
             && !duck::windows_audio::program(pid).is_some_and(|n| allowed(&n))
         {
+            return;
+        }
+        if SHQueryUserNotificationState().ok() != Some(QUNS_ACCEPTS_NOTIFICATIONS) {
             return;
         }
         let mut info = MONITORINFO {
@@ -136,12 +237,12 @@ unsafe fn show(song: Song) {
             return;
         }
         let area = info.rcWork;
-        let scale = (GetDpiForWindow(front) as f32 / 96.).clamp(1., 3.);
+        let scale = (GetDpiForWindow(front) as f32 / 96.).clamp(1., 3.) * CARD_SCALE;
         let Some(mut canvas) = Canvas::new(scale) else {
             return;
         };
         let x = (area.left + area.right - canvas.size.cx) / 2;
-        let y = area.top + (10. * scale) as i32;
+        let mut y = area.top;
         let Ok(hwnd) = CreateWindowExW(
             WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED,
             w!("STATIC"),
@@ -158,22 +259,19 @@ unsafe fn show(song: Song) {
         ) else {
             return;
         };
-        let (tx, rx) = mpsc::channel();
-        if let Some(url) = song.art.clone() {
-            std::thread::spawn(move || {
-                if let Some(pic) = cover(&url) {
-                    let _ = tx.send(pic);
-                }
-            });
-        }
         let start = Instant::now();
         let mut deadline = start + Duration::from_secs(5);
+        let mut seek_preview: Option<(u64, Instant)> = None;
         let mut next_frame = start;
         let mut msg = MSG::default();
         let mut down = None;
         let mut last_hover = None;
         let mut first = true;
-        let mut art = None;
+        let mut drag = None;
+        let mut expanded_until = start;
+        let mut phase = if song.pinned { 0_f32 } else { 1. };
+        let mut previous = start;
+        let mut last_y = i32::MIN;
         let mut last_playing = false;
         let mut last_alpha = 0;
         while GetForegroundWindow() == front
@@ -182,7 +280,22 @@ unsafe fn show(song: Song) {
             let (playing, position) = {
                 let s = STATE.lock().unwrap();
                 if s.generation != song.generation {
-                    break;
+                    let Some(next) = changes.try_iter().last() else {
+                        break;
+                    };
+                    if next.generation != s.generation {
+                        break;
+                    }
+                    *song = next;
+                    seek_preview = None;
+                    *cover = Cover::start(song.art.clone());
+                    canvas.base.clear();
+                    if drag.take().is_some() {
+                        let _ = ReleaseCapture();
+                    }
+                    down = None;
+                    next_frame = Instant::now();
+                    deadline = next_frame + Duration::from_secs(5);
                 }
                 let elapsed = if s.playing {
                     s.updated.map_or(0, |t| t.elapsed().as_millis() as u64)
@@ -194,7 +307,38 @@ unsafe fn show(song: Song) {
             let now = Instant::now();
             let mut pt = POINT::default();
             let inside = GetCursorPos(&mut pt).is_ok() && WindowFromPoint(pt) == hwnd;
-            let hit = |x: i32, y: i32| button((x as f32 / scale) as i32, (y as f32 / scale) as i32);
+            if seek_preview.is_some_and(|(ms, until)| now >= until || ms.abs_diff(position) < 500) {
+                seek_preview = None;
+            }
+            if inside || drag.is_some() {
+                expanded_until = now + Duration::from_millis(280)
+            }
+            let old_phase = phase;
+            let compact = song.pinned && now >= expanded_until;
+            let dt = (now - previous).as_secs_f32();
+            previous = now;
+            phase = if song.reduce {
+                if compact {
+                    0.
+                } else {
+                    1.
+                }
+            } else if compact {
+                (phase - dt / 0.30).max(0.)
+            } else {
+                (phase + dt / 0.36).min(1.)
+            };
+            if old_phase != phase {
+                next_frame = now;
+            }
+            let expanded = phase >= 0.95;
+            let hit = |x: i32, y: i32| {
+                if !expanded {
+                    None
+                } else {
+                    button((x as f32 / scale) as i32, (y as f32 / scale) as i32)
+                }
+            };
             let hover = if inside {
                 deadline = deadline.max(now + Duration::from_millis(1500));
                 hit(pt.x - x, pt.y - y)
@@ -202,6 +346,9 @@ unsafe fn show(song: Song) {
                 down = None;
                 None
             };
+            if song.pinned || drag.is_some() {
+                deadline = now + Duration::from_secs(5);
+            }
             if now >= deadline {
                 break;
             }
@@ -211,14 +358,46 @@ unsafe fn show(song: Song) {
                     (msg.lParam.0 >> 16) as i16 as i32,
                 );
                 match msg.message {
-                    WM_LBUTTONDOWN => down = target,
+                    WM_LBUTTONDOWN => {
+                        let mx = msg.lParam.0 as i16 as f32 / scale;
+                        let my = (msg.lParam.0 >> 16) as i16 as f32 / scale;
+                        if expanded && song.duration > 0 && over_bar(mx, my) {
+                            SetCapture(hwnd);
+                            drag = Some(seek_ms(mx, song.duration));
+                            next_frame = now;
+                        } else {
+                            down = target
+                        }
+                    }
+                    WM_MOUSEMOVE if drag.is_some() => {
+                        drag = Some(seek_ms(msg.lParam.0 as i16 as f32 / scale, song.duration));
+                        next_frame = now;
+                    }
+                    WM_CAPTURECHANGED => drag = None,
+                    WM_LBUTTONUP if drag.is_some() => {
+                        let ms = seek_ms(msg.lParam.0 as i16 as f32 / scale, song.duration);
+                        drag = None;
+                        let _ = ReleaseCapture();
+                        tray::island_command(Command::IslandSeek(song.generation, ms));
+                        seek_preview = Some((ms, now + Duration::from_millis(750)));
+                        next_frame = now;
+                    }
                     WM_LBUTTONUP => {
                         if let Some(cmd) = down.take().filter(|c| Some(*c) == target && inside) {
                             tray::island_command(cmd);
                             deadline = now + Duration::from_secs(4);
                         }
                     }
-                    WM_SETCURSOR if hover.is_some() => {
+                    WM_SETCURSOR
+                        if hover.is_some()
+                            || (expanded
+                                && inside
+                                && song.duration > 0
+                                && over_bar(
+                                    (pt.x - x) as f32 / scale,
+                                    (pt.y - y) as f32 / scale,
+                                )) =>
+                    {
                         if let Ok(cursor) = LoadCursorW(None, IDC_HAND) {
                             SetCursor(Some(cursor));
                         }
@@ -228,11 +407,19 @@ unsafe fn show(song: Song) {
                     }
                 }
             }
-            if let Ok(pic) = rx.try_recv() {
-                art = Some(pic);
+            if let Some(pic) = cover.loading.as_ref().and_then(|rx| rx.try_recv().ok()) {
+                cover.art = Some(pic);
+                cover.loading = None;
                 next_frame = now
             }
             let age = (now - start).as_secs_f32();
+            let enter = if song.reduce {
+                1.
+            } else {
+                1. - (1. - age / 0.38).clamp(0., 1.).powi(3)
+            };
+            let height = if song.pinned { 68. } else { H as f32 };
+            y = area.top + ((6. - (1. - enter) * (height + 6.)) * scale).round() as i32;
             let alpha = if song.reduce {
                 255
             } else {
@@ -241,13 +428,25 @@ unsafe fn show(song: Song) {
             let redraw =
                 first || now >= next_frame || hover != last_hover || playing != last_playing;
             if redraw {
-                canvas.render(&song, art.as_ref(), position, playing, hover, age);
+                canvas.expansion = phase * phase * (3. - 2. * phase);
+                if old_phase != phase {
+                    canvas.base.clear();
+                }
+                canvas.render(
+                    song,
+                    cover.art.as_ref(),
+                    drag.or(seek_preview.map(|(ms, _)| ms)).unwrap_or(position),
+                    playing,
+                    hover,
+                    age,
+                );
                 last_hover = hover;
                 last_playing = playing;
                 next_frame =
                     now + Duration::from_millis(if playing && !song.reduce { 100 } else { 500 });
             }
-            if redraw || alpha != last_alpha {
+            if redraw || alpha != last_alpha || y != last_y {
+                last_y = y;
                 let blend = BLENDFUNCTION {
                     BlendOp: AC_SRC_OVER as u8,
                     BlendFlags: 0,
@@ -275,7 +474,8 @@ unsafe fn show(song: Song) {
                 let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                 first = false;
             }
-            std::thread::sleep(Duration::from_millis(20));
+            let idle = compact && phase == 0. && age > 0.4;
+            std::thread::sleep(Duration::from_millis(if idle { 45 } else { 16 }));
         }
         let _ = DestroyWindow(hwnd);
     }
@@ -291,6 +491,7 @@ struct Canvas {
     scale: f32,
     base: Vec<u32>,
     with_art: bool,
+    expansion: f32,
 }
 impl Drop for Canvas {
     fn drop(&mut self) {
@@ -350,6 +551,7 @@ impl Canvas {
                 scale,
                 base: Vec::new(),
                 with_art: false,
+                expansion: 1.,
             })
         }
     }
@@ -404,11 +606,21 @@ impl Canvas {
             })
             .unwrap_or([115, 93, 185]);
         self.base.clear();
+        let k = self.expansion;
+        let half_w = 85. + 111. * k;
+        let half_h = 25. + 74. * k;
+        let cx = 145. - 78. * k;
+        let cy = 32. + 28. * k;
+        let side = 17. + 18. * k;
         for j in 0..self.size.cy {
             for i in 0..self.size.cx {
                 let x = (i as f32 + 0.5) / self.scale;
                 let y = (j as f32 + 0.5) / self.scale;
-                let d = rounded(x - 204., y - 106., 196., 99., 48.);
+                if y > 14. + 2. * half_h || (x - 204.).abs() > half_w + 7. {
+                    self.base.push(0);
+                    continue;
+                }
+                let d = rounded(x - 204., y - (7. + half_h), half_w, half_h, 25. + 23. * k);
                 let edge = (0.5 - d * self.scale).clamp(0., 1.);
                 let shadow = 0.22 * (1. - d.max(0.) / 7.).max(0.).powi(2);
                 let shine = (1. - y / 202.).max(0.);
@@ -419,13 +631,13 @@ impl Canvas {
                 let mut rgb = tint
                     .map(|c| 10. + 14. * shine.powi(3) + rim + c as f32 * (0.045 + 0.31 * glow));
                 let mut alpha = 0.89 + 0.05 * shine;
-                let mask =
-                    (0.5 - rounded(x - 67., y - 60., 35., 35., 14.) * self.scale).clamp(0., 1.);
+                let mask = (0.5 - rounded(x - cx, y - cy, side, side, 8. + 6. * k) * self.scale)
+                    .clamp(0., 1.);
                 if mask > 0. {
                     let cover = if let Some(pic) = art {
                         pic.get_pixel(
-                            ((x - 32.) * 160. / 70.).clamp(0., 159.) as u32,
-                            ((y - 25.) * 160. / 70.).clamp(0., 159.) as u32,
+                            ((x - cx + side) * 80. / side).clamp(0., 159.) as u32,
+                            ((y - cy + side) * 80. / side).clamp(0., 159.) as u32,
                         )
                         .0
                         .map(f32::from)
@@ -461,34 +673,55 @@ impl Canvas {
         let width = self.size.cx as usize;
         let scale = self.scale;
         unsafe { std::ptr::copy_nonoverlapping(self.base.as_ptr(), self.bits, self.base.len()) }
-        self.text(&song.title, [119, 32, 330, 61], 21., true, 0xffffff, false);
-        self.text(
-            &song.artist,
-            [120, 61, 330, 86],
-            16.,
-            false,
-            0xcac6c4,
-            false,
-        );
-        if art.is_none() {
-            self.text("♫", [53, 32, 99, 89], 31., true, 0xffffff, false)
+        let k = self.expansion;
+        // Anchor the timeline and buttons to the moving edge of the glass.
+        let reveal = ((k - 0.64) / 0.36).clamp(0., 1.);
+        let inset = 111. * (1. - k);
+        let lift = 148. * (1. - k);
+        let bar_y = 118. - lift * 0.58;
+        let controls_y = 170. - lift;
+        let offset = inset.round() as i32;
+        let line = bar_y.round() as i32;
+        if k < 0.3 && art.is_none() {
+            self.text("♫", [136, 14, 163, 50], 21., true, 0xffffff, false);
         }
-        self.text(
-            &time(position),
-            [34, 106, 84, 130],
-            13.,
-            true,
-            0xcac6c4,
-            false,
-        );
-        self.text(
-            &format!("-{}", time(song.duration.saturating_sub(position))),
-            [320, 106, 374, 130],
-            13.,
-            true,
-            0xcac6c4,
-            true,
-        );
+        if reveal > 0. {
+            self.text(
+                &song.title,
+                [119 + offset / 2, 27, 330 - offset, 60],
+                25.,
+                true,
+                0xffffff,
+                false,
+            );
+            self.text(
+                &song.artist,
+                [120 + offset / 2, 59, 330 - offset, 87],
+                21.,
+                false,
+                0xcac6c4,
+                false,
+            );
+            if art.is_none() {
+                self.text("♫", [53, 32, 99, 89], 31., true, 0xffffff, false)
+            }
+            self.text(
+                &time(position),
+                [30 + offset, line - 13, 94 + offset, line + 13],
+                18.,
+                true,
+                0xcac6c4,
+                false,
+            );
+            self.text(
+                &format!("-{}", time(song.duration.saturating_sub(position))),
+                [314 - offset, line - 13, 378 - offset, line + 13],
+                18.,
+                true,
+                0xcac6c4,
+                true,
+            );
+        }
         // GDI clears alpha on glyphs. Restore it before compositing the controls.
         unsafe {
             let _ = GdiFlush();
@@ -525,9 +758,12 @@ impl Canvas {
                 }
             };
         let mut pill = |x, y, w, h, r, a| paint(x, y, w, h, a, &|u, v| rounded(u, v, w, h, r));
-        pill(204., 118., 118., 2.6, 2.6, 0.2);
-        let fill = (118. * progress).max(2.6);
-        pill(86. + fill, 118., fill, 2.6, 2.6, 0.9);
+        if reveal > 0. {
+            let half = BAR_WIDTH / 2. - inset;
+            pill(204., bar_y, half, 3., 3., 0.2);
+            let fill = (half * progress).max(3.);
+            pill(204. - half + fill, bar_y, fill, 3., 3., 0.9);
+        }
         for n in 0..5 {
             let pulse = if playing && !song.reduce {
                 (age * 7. + n as f32 * 2.).sin() * 3.
@@ -539,7 +775,17 @@ impl Canvas {
             } else {
                 2.
             };
-            pill(345. + 6. * n as f32, 60., 1.8, height, 1.8, 0.75);
+            pill(
+                243. + 102. * k + 6. * n as f32,
+                32. + 28. * k,
+                1.8,
+                height * (0.75 + 0.25 * k),
+                1.8,
+                0.75,
+            );
+        }
+        if reveal == 0. {
+            return;
         }
         if let Some(c) = hover {
             pill(
@@ -548,7 +794,7 @@ impl Canvas {
                     Command::Next => 292.,
                     _ => 204.,
                 },
-                170.,
+                controls_y,
                 26.,
                 26.,
                 26.,
@@ -557,21 +803,32 @@ impl Canvas {
         }
         if playing {
             for x in [197., 211.] {
-                pill(x, 170., 4.6, 15., 2.4, 1.)
+                pill(x, controls_y, 4.6, 15., 2.4, 1.)
             }
         }
         let mut triangle = |x, dir: f32, size: f32| {
-            paint(x, 170., size, size, 1., &|u, v| {
+            paint(x, controls_y, size, size, 1., &|u, v| {
                 (-u * dir - size * 0.72).max((v.abs() + 0.62 * u * dir - size * 0.55) * 0.85) - 1.
             })
         };
         for dir in [-1., 1.] {
             for dx in [-7., 7.] {
-                triangle(204. + 88. * dir + dx, dir, 10.)
+                triangle(204. + (88. - inset * 0.5) * dir + dx, dir, 10.)
             }
         }
         if !playing {
             triangle(206., 1., 15.)
+        }
+        if reveal < 1. {
+            for (p, b) in pixels.iter_mut().zip(&self.base) {
+                if p != b {
+                    let a = p.to_le_bytes();
+                    let old = b.to_le_bytes();
+                    *p = u32::from_le_bytes(std::array::from_fn(|i| {
+                        (old[i] as f32 + (a[i] as f32 - old[i] as f32) * reveal) as u8
+                    }));
+                }
+            }
         }
     }
 }
@@ -582,6 +839,12 @@ fn playback_targets() {
     assert_eq!(button(204, 170), Some(Command::Toggle));
     assert_eq!(button(292, 170), Some(Command::Next));
     assert_eq!(button(204, 118), None);
+    assert_eq!(seek_ms(204., 120000), 60000);
+    assert!(over_bar(204., 118.));
+    assert!(!over_bar(204., 170.));
+    assert_eq!(seek_ms(BAR_LEFT + BAR_WIDTH * 0.75, 120000), 90000);
+    assert_eq!(seek_ms(50., 120000), 0);
+    assert_eq!(seek_ms(380., 120000), 120000);
     assert_eq!(time(121000), "2:01");
 }
 #[test]
@@ -592,6 +855,7 @@ fn render_card() {
         duration: 173000,
         art: None,
         reduce: false,
+        pinned: false,
         generation: 0,
     };
     let source = match std::env::var("NETHIFY_ISLAND_SAMPLE") {
@@ -612,9 +876,54 @@ fn render_card() {
     let art = source
         .resize_to_fill(160, 160, image::imageops::FilterType::Triangle)
         .to_rgb8();
-    for scale in [1., 1.25, 1.5, 2., 3.] {
+    if let Ok(dir) = std::env::var("NETHIFY_ISLAND_FRAMES") {
+        let mut canvas = Canvas::new(CARD_SCALE * 1.25).unwrap();
+        for i in 0..120 {
+            let age = i as f32 / 30.;
+            let phase = ((age - 0.9) / 0.36).min((3.2 - age) / 0.30).clamp(0., 1.);
+            let k = phase * phase * (3. - 2. * phase);
+            if canvas.expansion != k {
+                canvas.base.clear();
+            }
+            canvas.expansion = k;
+            canvas.render(&song, Some(&art), 42000 + i * 1000 / 30, true, None, age);
+            let data = unsafe { std::slice::from_raw_parts(canvas.bits, canvas.base.len()) };
+            let enter = 1. - (1. - age / 0.38).clamp(0., 1.).powi(3);
+            let top = ((6. - (1. - enter) * 74.) * canvas.scale).round() as i32;
+            image::RgbImage::from_fn(520, 214, |x, y| {
+                let u = x as i32 - (520 - canvas.size.cx) / 2;
+                let v = y as i32 - top;
+                let [b, g, r, a] = if u >= 0 && u < canvas.size.cx && v >= 0 && v < canvas.size.cy {
+                    data[(v * canvas.size.cx + u) as usize].to_le_bytes()
+                } else {
+                    [0; 4]
+                };
+                let bg = [
+                    48. + x as f32 / 7.,
+                    53. + y as f32 / 5.,
+                    98. + x as f32 / 9.,
+                ];
+                let fg = [r, g, b];
+                let opacity = (age / 0.22).min(1.);
+                image::Rgb(std::array::from_fn(|j| {
+                    (fg[j] as f32 * opacity + bg[j] * (1. - opacity * a as f32 / 255.)) as u8
+                }))
+            })
+            .save(format!("{dir}/{i:03}.png"))
+            .unwrap();
+        }
+    }
+    for scale in [0.5, 0.625, 0.75, 0.875, 1., 1.25, 1.5] {
         let mut canvas = Canvas::new(scale).unwrap();
-        canvas.render(&song, None, 2000, false, None, 0.);
+        for k in [0., 0.5, 0.8, 1.] {
+            canvas.expansion = k;
+            canvas.base.clear();
+            canvas.render(&song, None, 2000, false, None, 0.);
+            if k == 0. {
+                let i = (118. * scale) as usize * canvas.size.cx as usize + (204. * scale) as usize;
+                assert_eq!(canvas.base[i], 0);
+            }
+        }
         canvas.render(&song, Some(&art), 42000, true, None, 1.);
         let data = unsafe { std::slice::from_raw_parts(canvas.bits, canvas.base.len()) };
         assert_eq!(data[0], 0);

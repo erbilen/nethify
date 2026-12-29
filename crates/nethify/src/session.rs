@@ -677,6 +677,8 @@ impl Desk {
         }
     }
     pub fn shutdown(&mut self, ctx: &mut Context) {
+        #[cfg(windows)]
+        island::stop();
         // Signing out stops playback but keeps the listening position for the
         // same account, just like closing and reopening the app.
         self.save();

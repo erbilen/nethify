@@ -824,6 +824,15 @@ impl Context {
         i
     }
 
+    /// Sample the live backdrop for an overlay even when the page uses flat surfaces.
+    /// Keep software rendering and reduced transparency settings in effect.
+    pub fn with_backdrop_glass<R>(&mut self, draw: impl FnOnce(&mut Self) -> R) -> R {
+        let flat = self.paint.flat.take();
+        let result = draw(self);
+        self.paint.flat = flat;
+        result
+    }
+
     /// Returns a painter for `layer` that clips to `clip`.
     pub fn painter(&mut self, layer: usize, clip: Rect) -> Painter<'_> {
         self.paint.ensure_layer(layer);

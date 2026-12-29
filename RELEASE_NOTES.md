@@ -1,7 +1,8 @@
-# Nethify 1.0.8
+# Nethify 1.0.9
 
 ## What’s new
 
-- Open your profile from the avatar menu or your account card in Settings.
-- Select Followers or Following in any theme to browse the list and open a listener’s profile.
-- Share a direct Nethify profile link. The optional Chrome and Edge extension opens Spotify web profile links in the installed app.
+- Choose Temporary or Always on in Appearance. Hover over the compact Dynamic Island to expand it, then click or drag the timeline to seek.
+- The smaller player stays open when you skip tracks. It hides in games and unsupported apps.
+- The update window and its button now reflect the background behind them across themes.
+- Build details are still available through Copy debug info in About.

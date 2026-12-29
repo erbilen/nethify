@@ -944,6 +944,8 @@ pub struct Extras {
     pub ambilight: bool,
     #[serde(default)]
     pub island: bool,
+    #[serde(default)]
+    pub island_pinned: bool,
     #[serde(default = "normal_size")]
     pub duck_level: usize,
     pub duck_apps: std::collections::BTreeMap<String, bool>,

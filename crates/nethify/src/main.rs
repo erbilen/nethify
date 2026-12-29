@@ -174,6 +174,12 @@ impl Nethify {
         while let Some(command) = tray::next() {
             match command {
                 tray::Command::Show => show = true,
+                #[cfg(windows)]
+                tray::Command::IslandSeek(generation, ms) => {
+                    if let Some(d) = self.desk.as_mut().filter(|_| island::current(generation)) {
+                        d.seek_active(ms)
+                    }
+                }
                 tray::Command::Hide => hide = true,
                 tray::Command::Quit => quit = true,
                 tray::Command::Toggle => {

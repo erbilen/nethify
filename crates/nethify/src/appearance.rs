@@ -263,9 +263,20 @@ impl Desk {
         }
         #[cfg(windows)]
         if self.extra.island {
+            let (label, modes) = match i18n::current() {
+                i18n::Language::Turkish => ("Dynamic Island görünümü", ["Geçici", "Sürekli"]),
+                _ => ("Dynamic Island mode", ["Temporary", "Always on"]),
+            };
+            if let Some(b) = self.setting_of(ui, label, &modes) {
+                let mut mode = usize::from(self.extra.island_pinned);
+                if ui.in_rect("island-mode", b, |ui| ui.add(Segmented::new(&mut mode, &modes).width(b.width()))).changed() {
+                    self.extra.island_pinned = mode == 1;
+                    self.save()
+                }
+            }
             self.say(ui, match i18n::current() {
-                i18n::Language::Turkish => "Şarkı değişimini masaüstünde ve desteklenen uygulamalarda gösterir. Oyunlarda ve tanınmayan uygulamalarda gizlenir.",
-                _ => "Show track changes on the desktop and in supported apps. Hidden in games and unknown apps.",
+                i18n::Language::Turkish => "Sürekli modda küçük kartın üzerine gelerek oynatıcıyı aç. Her iki mod da oyunlarda ve tanınmayan uygulamalarda gizlenir.",
+                _ => "In Always on mode, hover over the compact card to show controls. Both modes hide in games and unknown apps.",
             });
         }
         if self.setting_switch(ui, tr("Library as covers only"), self.extra.compact) {
