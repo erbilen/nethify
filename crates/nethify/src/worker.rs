@@ -69,6 +69,8 @@ pub enum Event {
     /// The sound of a preview by its address.
     Clip(String, Option<Vec<u8>>),
     Readings(String, Vec<nethify_core::readings::LineReading>),
+    /// The lyrics of a song in the language of the interface, by [`verse::translation_key`].
+    Translation(String, Option<Vec<String>>),
     ConnectTracks(Vec<String>, Vec<Track>),
     DownloadProgress(String, String, usize, usize),
     DownloadDone(String, DownloadOutcome),
@@ -637,6 +639,19 @@ impl Jobs {
     pub fn readings(&self, uri: String, lines: Vec<String>) {
         let j = self.clone();
         tokio::task::spawn_blocking(move || j.send(Event::Readings(uri, nethify_core::readings::read(&lines))));
+    }
+    pub fn translation(&self, key: String, page: Arc<Page>, tag: &'static str) {
+        let j = self.clone();
+        tokio::spawn(async move {
+            let Page::Lyrics(l) = &*page else { return };
+            #[cfg(feature = "lab")]
+            if lab::fixture::active() {
+                let lines = l.lines.iter().map(|l| if l.words.is_empty() { String::new() } else { format!("[{tag}] {}", l.words) });
+                return j.send(Event::Translation(key, Some(lines.collect())));
+            }
+            let found = in_time(nethify_core::lyrics_translation::translate(&j.api, l, tag)).await;
+            j.send(Event::Translation(key, found))
+        });
     }
     pub fn transcript(&self, uri: String, url: String) {
         let j = self.clone();

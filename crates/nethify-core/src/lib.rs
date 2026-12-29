@@ -16,6 +16,7 @@ pub mod local_files;
 pub mod login;
 pub mod loudness;
 pub mod lyrics;
+pub mod lyrics_translation;
 mod lyrics_timing;
 pub mod mix;
 pub mod moods;

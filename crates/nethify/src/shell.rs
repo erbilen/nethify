@@ -279,6 +279,44 @@ impl Desk {
         css::apply_to_context(ctx, ACCENT);
         self.extra.glass().apply(ctx)
     }
+    /// Light of the cover at both sides of the window. With the beat each side has the color of its half
+    /// of the cover, and the bass makes it brighter and wider.
+    fn ambilight(&mut self, ctx: &mut Context, g: ImageId) {
+        // Connect tells where another device is, but not what it sounds like.
+        let beat = self.extra.ambilight_beat && !self.extra.reduce && self.remote_target().is_none();
+        let song = self.audio.now_playing.as_ref();
+        let one = song.and_then(|t| self.art.color(&t.art).or(t.color)).map(|c| [c; 2]);
+        let two = song.filter(|_| beat).and_then(|t| self.art.sides(&t.art));
+        let target = two.or(one).map_or([Color::white(0.); 2], |c| c.map(|rgb| Color::hex(rgb).fade(0.32)));
+        let id = Id::new("ambilight");
+        let (from, old, start) = ctx.get::<Option<([Color; 2], [Color; 2], f64)>>(id).unwrap_or((target, target, ctx.time));
+        let t = if self.extra.reduce { 1. } else { ((ctx.time - start) / 0.8).clamp(0., 1.) as f32 };
+        let tint = [from[0].lerp(old[0], t), from[1].lerp(old[1], t)];
+        if old != target {
+            ctx.set(id, Some((tint, target, ctx.time)));
+            ctx.request_repaint();
+        } else if t < 1. && from != old {
+            ctx.request_repaint();
+        } else {
+            ctx.set(id, Some((target, target, ctx.time)));
+        }
+        let live = beat && self.audio.is_playing();
+        if live {
+            let gap = self.light_gap().max(Duration::from_millis(33));
+            if ctx.time - self.v.ambilight.at >= gap.as_secs_f64() * 0.9 {
+                self.v.ambilight.listen(self.player.equalizer(), ctx.time)
+            }
+            ctx.request_repaint_after(gap);
+        }
+        let push = ctx.animate(id.with("beat"), if live { self.v.ambilight.push } else { 0. }, Tuning::new(0.16, 1.)).clamp(0., 1.);
+        let s = ctx.screen;
+        let layer = ctx.layer(id, Order::Bar);
+        let mut painter = ctx.painter(layer, s);
+        let size = vec2(s.width() * (0.68 + 0.16 * push), s.height() * 1.9);
+        for (x, tint) in [0., s.width()].into_iter().zip(tint) {
+            painter.image(Rect::from_center_size(vec2(x, s.height() * 0.55), size), 0., g, UV, tint.fade(1. + 0.7 * push));
+        }
+    }
     pub fn shell(&mut self, ctx: &mut Context, g: ImageId) {
         #[cfg(feature = "lab")]
         self.lab_keys(ctx);
@@ -299,27 +337,7 @@ impl Desk {
             self.layout(ctx)
         }
         if self.extra.ambilight {
-            let target = self.audio.now_playing.as_ref()
-                .and_then(|t| self.art.color(&t.art).or(t.color))
-                .map(|rgb| Color::hex(rgb).fade(0.32)).unwrap_or(Color::white(0.));
-            let id = Id::new("ambilight");
-            let (from, old, start) = ctx.get::<Option<(Color, Color, f64)>>(id).unwrap_or((target, target, ctx.time));
-            let t = if self.extra.reduce { 1. } else { ((ctx.time - start) / 0.8).clamp(0., 1.) as f32 };
-            let tint = from.lerp(old, t);
-            if old != target {
-                ctx.set(id, Some((tint, target, ctx.time)));
-                ctx.request_repaint();
-            } else if t < 1. && from != old {
-                ctx.request_repaint();
-            } else {
-                ctx.set(id, Some((target, target, ctx.time)));
-            }
-            let s = ctx.screen;
-            let layer = ctx.layer(id, Order::Bar);
-            let mut painter = ctx.painter(layer, s);
-            for x in [0., s.width()] {
-                painter.image(Rect::from_center_size(vec2(x, s.height()*0.55), vec2(s.width()*0.68, s.height()*1.9)), 0., g, UV, tint);
-            }
+            self.ambilight(ctx, g)
         }
         self.overlays(ctx, show_news);
         #[cfg(feature = "lab")]
@@ -1431,4 +1449,43 @@ mod tests {
         assert_eq!(inspector_width_for(400., 304., small_max), 304.);
         assert_eq!([0., 100., 300.].map(|w| inspector_width_for(w, 276., 420.)), [276., 276., 300.], "the sheet of Music");
     }
+}
+
+/// How hard the bass hits at the moment.
+#[derive(Default)]
+pub struct Beat {
+    spectrum: Option<nethify_player::Spectrum>,
+    level: [f32; 1],
+    /// What is usual in the song. Only what stands out from it is a beat.
+    usual: f32,
+    at: f64,
+    /// From 0 to 1.
+    push: f32,
+}
+impl Beat {
+    fn listen(&mut self, eq: &nethify_player::EqShared, time: f64) {
+        self.spectrum.get_or_insert_with(Default::default).read(eq, &[35., 140.], &mut self.level);
+        let passed = (time - self.at).clamp(0., 1.) as f32;
+        self.at = time;
+        self.follow(self.level[0], passed)
+    }
+    fn follow(&mut self, level: f32, passed: f32) {
+        self.usual += (level - self.usual) * (1. - (-passed / 1.2).exp());
+        self.push = ((level - self.usual) * 6.).clamp(0., 1.)
+    }
+}
+
+#[test]
+fn only_what_stands_out_of_the_bass_is_a_beat() {
+    let mut b = Beat::default();
+    let mut run = |level: f32, frames: usize| {
+        for _ in 0..frames {
+            b.follow(level, 0.033)
+        }
+        b.push
+    };
+    assert!(run(0.5, 300) < 0.05, "a steady tone is none");
+    assert!(run(0.7, 1) > 0.8, "a kick is");
+    run(0.5, 60);
+    assert!(run(0., 60) == 0., "and silence is dark");
 }

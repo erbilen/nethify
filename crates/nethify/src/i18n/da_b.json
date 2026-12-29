@@ -995,5 +995,13 @@
  "Volume reduction": "Lydstyrkereduktion",
  "Use custom order and clear the search to move songs.": "Vælg brugerdefineret rækkefølge og ryd søgningen for at flytte sange.",
  "No change": "Ingen ændring",
- "Playlist blend": "Playlistemix"
+ "Playlist blend": "Playlistemix",
+ "8D Audio": "8D-lyd",
+ "The song circles around your head. Use headphones": "Sangen kredser om dit hoved. Brug hovedtelefoner",
+ "Couldn’t translate the lyrics": "Sangteksten kunne ikke oversættes",
+ "Translate lyrics": "Oversæt sangtekster",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "Viser hver linje på appens sprog. Hvis Spotify ikke har en oversættelse, sendes sangteksten til Google Oversæt.",
+ "Translation": "Oversættelse",
+ "Ambilight moves with the beat": "Ambilight følger rytmen",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "Lyset følger bassen og tager to farver fra coveret. Bruger lidt mere strøm."
 }

@@ -2420,6 +2420,14 @@ impl Desk {
                     self.v.readings.insert(uri, Some(Arc::new(found)));
                     ctx.request_repaint()
                 }
+                Event::Translation(key, found) => {
+                    if found.is_none() {
+                        ctx.toast(Some(Icon::Warning), tr("Couldn’t translate the lyrics"))
+                    }
+                    // Without one it stays empty, so that nothing asks again in every frame.
+                    self.v.translations.insert(key, Some(Arc::new(found.unwrap_or_default())));
+                    ctx.request_repaint()
+                }
                 Event::Played(songs) => {
                     for i in self.extra.played.iter_mut().filter(|i| i.artists.is_empty()) {
                         if let Some(t) = songs.iter().find(|t| t.uri == i.uri) {

@@ -993,5 +993,13 @@
  "Volume reduction": "Степень приглушения",
  "Use custom order and clear the search to move songs.": "Чтобы перемещать треки, выберите свой порядок и очистите поиск.",
  "No change": "Без изменений",
- "Playlist blend": "Микс плейлистов"
+ "Playlist blend": "Микс плейлистов",
+ "8D Audio": "8D-звук",
+ "The song circles around your head. Use headphones": "Песня кружит вокруг головы. Нужны наушники",
+ "Couldn’t translate the lyrics": "Не удалось перевести текст",
+ "Translate lyrics": "Переводить тексты песен",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "Показывает каждую строку на языке приложения. Если у Spotify нет перевода, текст отправляется в Google Переводчик.",
+ "Translation": "Перевод",
+ "Ambilight moves with the beat": "Ambilight движется в ритм",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "Свет следует за басом и берёт два цвета с обложки. Расходует немного больше энергии."
 }

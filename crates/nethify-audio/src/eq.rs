@@ -23,11 +23,12 @@ pub enum EqEffect {
     Echo,
     Chorus,
     Reverb,
+    Orbit,
 }
 
 impl EqEffect {
     /// Stable order used by the UI and persisted settings.
-    pub const ALL: [EqEffect; 8] = [
+    pub const ALL: [EqEffect; 9] = [
         EqEffect::None,
         EqEffect::Underwater,
         EqEffect::UnderwaterWave,
@@ -36,6 +37,7 @@ impl EqEffect {
         EqEffect::Echo,
         EqEffect::Chorus,
         EqEffect::Reverb,
+        EqEffect::Orbit,
     ];
     pub fn from_index(index: usize) -> Self {
         Self::ALL.get(index).copied().unwrap_or(EqEffect::None)
@@ -53,6 +55,7 @@ impl EqEffect {
             EqEffect::Echo => "Echo",
             EqEffect::Chorus => "Chorus",
             EqEffect::Reverb => "Reverb",
+            EqEffect::Orbit => "8D Audio",
         }
     }
 }
@@ -287,6 +290,16 @@ const WATER_WAVE_CUTOFF: f32 = 560.;
 const WATER_LFO_HZ: f32 = 0.27;
 const WATER_DEPTH: f32 = 0.24;
 const CHORUS_LFO_HZ: f64 = 0.55;
+/// One turn around the head takes ten seconds.
+const ORBIT_HZ: f64 = 0.1;
+/// How far to the side it goes. At 1 the other ear would hear nothing.
+const ORBIT_WIDTH: f32 = 0.86;
+/// How much later the far ear hears a sound from the side, in seconds.
+const ORBIT_LAG: f32 = 0.00055;
+/// What is left of the difference between left and right, so that a song keeps some of its width.
+const ORBIT_SIDE: f32 = 0.4;
+/// The head and the ears take away what is above this, in Hz.
+const ORBIT_SHADOW: f32 = 1800.;
 const WATER_Q1: f32 = 1.08;
 const WATER_Q2: f32 = 0.72;
 
@@ -360,6 +373,8 @@ pub(crate) struct EqRuntime {
     fx_coeffs: [Biquad; 4],
     fx_channels: Vec<EffectChannel>,
     lofi_period: u32,
+    /// How much of the way to the new sample the filter of [`Self::orbit`] goes.
+    shadow: f32,
     limit: f32,
     release: f32,
     capture: bool,
@@ -434,6 +449,7 @@ impl EqRuntime {
             fx_coeffs: [Biquad::default(); 4],
             fx_channels: make_fx_channels(fs, channels),
             lofi_period: ((fs / 11025.).round() as u32).max(1),
+            shadow: 1. - (-std::f32::consts::TAU * ORBIT_SHADOW / fs).exp(),
             limit: 1.,
             release: 1. - (-1. / (0.100 * fs)).exp(),
             capture: false,
@@ -494,7 +510,7 @@ impl EqRuntime {
             EqEffect::LoFi => {
                 self.fx_coeffs[0] = Biquad::lowpass(self.fs, 3400., 0.70);
             }
-            EqEffect::None | EqEffect::Echo | EqEffect::Chorus | EqEffect::Reverb => {}
+            EqEffect::None | EqEffect::Echo | EqEffect::Chorus | EqEffect::Reverb | EqEffect::Orbit => {}
         }
     }
     fn reset_fx_states(&mut self) {
@@ -565,6 +581,7 @@ impl EqRuntime {
             let rate = match self.active_effect {
                 EqEffect::UnderwaterWave => WATER_LFO_HZ as f64,
                 EqEffect::Chorus => CHORUS_LFO_HZ,
+                EqEffect::Orbit => ORBIT_HZ,
                 _ => 0.,
             };
             if rate > 0. {
@@ -599,7 +616,8 @@ impl EqRuntime {
             let wet = {
                 let ch = &mut self.fx_channels[channel];
                 match effect {
-                    EqEffect::None => dry,
+                    // It needs both ears at once, see `orbit`.
+                    EqEffect::None | EqEffect::Orbit => dry,
                     EqEffect::Underwater | EqEffect::UnderwaterWave => {
                         let a = ch.states[0].run(coeffs[0], dry as f64);
                         ch.states[1].run(coeffs[1], a) as f32
@@ -647,12 +665,40 @@ impl EqRuntime {
         }
         y as f32 * self.preamp
     }
+    /// Leads the song around the head: the far ear hears it later, more quietly and duller, and from
+    /// behind both hear it duller. Only headphones keep the ears apart.
+    fn orbit(&mut self, left: f32, right: f32) -> [f32; 2] {
+        let (sin, cos) = (self.fx_phase as f32).sin_cos();
+        let (mid, side) = ((left + right) * 0.5, (left - right) * 0.5 * ORBIT_SIDE);
+        let behind = (-cos).max(0.) * 0.45;
+        let mut out = [0.; 2];
+        for (ear, sign) in [-1f32, 1.].into_iter().enumerate() {
+            // From -1, where it is at the other ear, to 1.
+            let near = sin * sign;
+            let ch = &mut self.fx_channels[ear];
+            ch.chorus.write(mid - side * sign);
+            let x = ch.chorus.read(1. + self.fs * ORBIT_LAG * (1. - near) * 0.5);
+            ch.hold_v += (x - ch.hold_v) * self.shadow;
+            let dull = ((-near).max(0.) * 0.6 + behind).min(0.8);
+            // The power of both ears together stays the same.
+            let gain = ((1. + near * ORBIT_WIDTH) * std::f32::consts::FRAC_PI_4).sin() * 1.2;
+            out[ear] = (x + (ch.hold_v - x) * dull) * gain;
+        }
+        out
+    }
     /// Zero-latency, channel-linked sample peak limiter after volume and fade.
     #[inline]
     pub(crate) fn frame(&mut self, frame: &mut [f32], volume: f32) {
         let mut peak = 0f32;
         for (c, x) in frame.iter_mut().enumerate() {
             *x = self.process(c, *x);
+        }
+        if self.active_effect == EqEffect::Orbit && self.effect_mix > 0.001 {
+            if let [left, right, ..] = frame {
+                let wet = self.orbit(*left, *right);
+                *left += (wet[0] - *left) * self.effect_mix;
+                *right += (wet[1] - *right) * self.effect_mix;
+            }
         }
         if self.capture {
             self.shared.tap.push(frame);
@@ -924,6 +970,40 @@ mod tests {
                 assert!(diff > 0.5, "{effect:?} diff={diff}");
             }
         }
+    }
+
+    #[test]
+    fn eight_d_goes_from_ear_to_ear_without_clicks() {
+        let eq = Arc::new(EqShared::new());
+        let mut cfg = EqConfig::basic(true, [0.; 6]);
+        cfg.preamp = Some(0.);
+        cfg.effect = EqEffect::Orbit;
+        eq.configure(cfg);
+        let mut rt = EqRuntime::new(eq.clone(), 48000., 2);
+        let (mut power, mut last, mut step) = ([[0f64; 2]; 4], [0f32; 2], 0f32);
+        // One turn: the right in the first half, the left in the second one.
+        for n in 0..480_000 {
+            let x = (std::f64::consts::TAU * 440. * n as f64 / 48000.).sin() as f32 * 0.3;
+            let mut frame = [x, x];
+            rt.frame(&mut frame, 1.);
+            for ear in 0..2 {
+                power[n / 120_000][ear] += (frame[ear] as f64).powi(2);
+                step = step.max((frame[ear] - last[ear]).abs());
+            }
+            last = frame;
+        }
+        for (quarter, [left, right]) in power.into_iter().enumerate() {
+            let (near, far) = if quarter < 2 { (right, left) } else { (left, right) };
+            assert!(near > far * 3., "{quarter}: {near} {far}");
+            assert!(far > 0., "{quarter}: one ear is empty");
+        }
+        // As steep as the tone itself at its loudest, and no steeper.
+        assert!(step < 0.3 * 1.2 * 0.0585, "{step}");
+        // One speaker has nowhere to go to.
+        let mut mono = EqRuntime::new(eq, 48000., 1);
+        let mut frame = [0.25];
+        mono.frame(&mut frame, 1.);
+        assert_eq!(frame, [0.25]);
     }
 
     #[test]

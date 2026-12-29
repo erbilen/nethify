@@ -995,5 +995,13 @@
  "Volume reduction": "مقدار الخفض",
  "Use custom order and clear the search to move songs.": "لنقل الأغاني، اختر الترتيب المخصص وامسح البحث.",
  "No change": "بلا تغيير",
- "Playlist blend": "مزيج القوائم"
+ "Playlist blend": "مزيج القوائم",
+ "8D Audio": "صوت 8D",
+ "The song circles around your head. Use headphones": "تدور الأغنية حول رأسك. استخدم سماعات الرأس",
+ "Couldn’t translate the lyrics": "تعذّرت ترجمة الكلمات",
+ "Translate lyrics": "ترجمة كلمات الأغاني",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "يعرض كل سطر بلغة التطبيق. إذا لم تتوفر ترجمة لدى Spotify، تُرسل الكلمات إلى ترجمة Google.",
+ "Translation": "الترجمة",
+ "Ambilight moves with the beat": "يتحرك Ambilight مع الإيقاع",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "يتبع الضوء صوت الباس ويأخذ لونين من الغلاف. يستهلك طاقة أكثر قليلًا."
 }

@@ -32,6 +32,7 @@ jobs:
       - shell: pwsh
         run: |
           ./scripts/package-windows.ps1
+          Copy-Item RELEASE_NOTES.md dist/windows/RELEASE_NOTES.md -Force
           Set-Location dist/windows
           Get-ChildItem *.exe | ForEach-Object {
             "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)"
@@ -54,4 +55,4 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          gh release create "v$VERSION" *.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nethify $VERSION" --generate-notes
+          gh release create "v$VERSION" *.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Nethify $VERSION" --notes-file RELEASE_NOTES.md --generate-notes

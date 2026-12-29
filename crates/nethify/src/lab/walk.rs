@@ -4556,7 +4556,31 @@ async fn lyrics_are_sung() {
         w.wait().await;
         assert!(!w.desk().extra.lyric_latin && w.desk().extra.no_furigana);
         w.save(&format!("ly-{tag}-10-words-only"));
+        w.click("Translation");
+        w.wait().await;
+        w.wait().await;
+        assert!(w.desk().extra.lyric_translation);
+        let key = verse::translation_key(&uri, "en-US");
+        assert_eq!(w.desk().v.translations[&key].as_ref().expect("translation")[4], "[en-US] And start again from two");
+        w.save(&format!("ly-{tag}-11-translated"));
+        w.click("Translation");
+        assert!(!w.desk().extra.lyric_translation);
         w.desk().extra.no_furigana = false
+    }
+}
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs NETHIFY_FIXTURE and a GPU"]
+async fn ambilight_has_the_colors_of_both_sides() {
+    for skin in [Skin::Spotify, Skin::Glass, Skin::Apple] {
+        let mut w = Walk::new(NORMAL).await;
+        w.app.0.set_skin(&mut w.host.ctx, skin);
+        w.play("water", 1, 0, false).await;
+        for (tag, on, beat) in [("off", false, false), ("still", true, false), ("beat", true, true)] {
+            (w.desk().extra.ambilight, w.desk().extra.ambilight_beat) = (on, beat);
+            w.wait().await;
+            w.wait().await;
+            w.save(&format!("ambilight-{skin:?}-{tag}"));
+        }
     }
 }
 #[tokio::test(flavor = "multi_thread")]

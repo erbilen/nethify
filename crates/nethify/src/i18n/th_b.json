@@ -995,5 +995,13 @@
  "Volume reduction": "ระดับการลดเสียง",
  "Use custom order and clear the search to move songs.": "หากต้องการย้ายเพลง ให้ใช้ลำดับที่กำหนดเองและล้างการค้นหา",
  "No change": "ไม่เปลี่ยนแปลง",
- "Playlist blend": "เพลย์ลิสต์ผสม"
+ "Playlist blend": "เพลย์ลิสต์ผสม",
+ "8D Audio": "เสียง 8D",
+ "The song circles around your head. Use headphones": "เพลงวนรอบศีรษะของคุณ ควรใช้หูฟัง",
+ "Couldn’t translate the lyrics": "แปลเนื้อเพลงไม่สำเร็จ",
+ "Translate lyrics": "แปลเนื้อเพลง",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "แสดงแต่ละบรรทัดเป็นภาษาของแอป หาก Spotify ไม่มีคำแปล เนื้อเพลงจะถูกส่งไปยัง Google แปลภาษา",
+ "Translation": "คำแปล",
+ "Ambilight moves with the beat": "Ambilight เคลื่อนไหวตามจังหวะ",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "แสงเคลื่อนไหวตามเสียงเบสและใช้สองสีจากปก ใช้พลังงานเพิ่มขึ้นเล็กน้อย"
 }

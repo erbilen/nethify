@@ -995,5 +995,13 @@
  "Volume reduction": "볼륨 감소량",
  "Use custom order and clear the search to move songs.": "곡을 이동하려면 사용자 지정 순서를 선택하고 검색을 지우세요.",
  "No change": "변경 없음",
- "Playlist blend": "플레이리스트 믹스"
+ "Playlist blend": "플레이리스트 믹스",
+ "8D Audio": "8D 오디오",
+ "The song circles around your head. Use headphones": "노래가 머리 주위를 돕니다. 헤드폰을 사용하세요",
+ "Couldn’t translate the lyrics": "가사를 번역하지 못했습니다",
+ "Translate lyrics": "가사 번역",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "각 줄을 앱 언어로 보여 줍니다. Spotify에 번역이 없으면 가사가 Google 번역으로 전송됩니다.",
+ "Translation": "번역",
+ "Ambilight moves with the beat": "Ambilight가 비트에 맞춰 움직임",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "빛이 저음을 따라가며 커버에서 두 가지 색을 가져옵니다. 전력을 조금 더 사용합니다."
 }

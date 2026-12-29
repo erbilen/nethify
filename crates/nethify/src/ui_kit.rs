@@ -1663,12 +1663,31 @@ fn brightest(rgba: &[u8]) -> f32 {
     luma.sort_by(f32::total_cmp);
     luma.get(luma.len() * 19 / 20).copied().unwrap_or(0.)
 }
+/// The color of the left and of the right half of an RGBA picture. Strong colors count for more, as gray
+/// would make light of nothing.
+fn sides(rgba: &[u8], width: usize) -> [u32; 2] {
+    let mut sum = [[0f32; 4]; 2];
+    // Some thousand pixels tell enough. The step is odd, so it does not stay in a few columns.
+    let step = (rgba.len() / 4 / 4096).max(1) | 1;
+    for (n, p) in rgba.chunks_exact(4).enumerate().step_by(step) {
+        let half = &mut sum[(n % width.max(1) * 2 >= width) as usize];
+        let (high, low) = (p[0].max(p[1]).max(p[2]) as f32, p[0].min(p[1]).min(p[2]) as f32);
+        let weight = 1. + (high - low) * 0.12;
+        for c in 0..3 {
+            half[c] += p[c] as f32 * weight
+        }
+        half[3] += weight
+    }
+    sum.map(|s| (0..3).fold(0, |all, c| all << 8 | (s[c] / s[3].max(1.)).round() as u32))
+}
 struct ImageEntry {
     id: ImageId,
     /// The smaller copy that `id` took the place of, until the next picture arrives.
     before: Option<ImageId>,
     bytes: usize,
     avg: u32,
+    /// The color of its left half, and of the right one.
+    sides: [u32; 2],
     born: f64,
     loaded: f64,
     seen: u64,
@@ -1978,6 +1997,7 @@ impl Art {
             ImageEntry {
                 bytes: size,
                 blur: ctx.add_image(edge, edge, backdrop),
+                sides: sides(&bytes, w as usize),
                 id: ctx.add_image(w, h, bytes),
                 before: None,
                 avg,
@@ -2120,6 +2140,9 @@ impl Art {
         let entry = self.images.get_mut(&source.url)?;
         entry.seen = ctx.frame;
         Some(entry.blur)
+    }
+    pub fn sides(&self, art: &ImageSet) -> Option<[u32; 2]> {
+        urls(art).find_map(|u| self.images.get(&*u).map(|i| i.sides))
     }
     pub fn color(&self, art: &ImageSet) -> Option<u32> {
         urls(art).find_map(|u| self.images.get(&*u).map(|i| i.avg))

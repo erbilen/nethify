@@ -1000,5 +1000,13 @@
  "Volume reduction": "Pengurangan volume",
  "Use custom order and clear the search to move songs.": "Untuk memindahkan lagu, gunakan urutan khusus dan hapus pencarian.",
  "No change": "Tidak berubah",
- "Playlist blend": "Campuran playlist"
+ "Playlist blend": "Campuran playlist",
+ "8D Audio": "Audio 8D",
+ "The song circles around your head. Use headphones": "Lagu berputar mengelilingi kepalamu. Gunakan headphone",
+ "Couldn’t translate the lyrics": "Lirik tidak dapat diterjemahkan",
+ "Translate lyrics": "Terjemahkan lirik",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "Menampilkan setiap baris dalam bahasa aplikasi. Jika Spotify tidak punya terjemahan, lirik dikirim ke Google Terjemahan.",
+ "Translation": "Terjemahan",
+ "Ambilight moves with the beat": "Ambilight bergerak mengikuti irama",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "Cahaya mengikuti bas dan mengambil dua warna dari sampul. Memakai daya sedikit lebih banyak."
 }

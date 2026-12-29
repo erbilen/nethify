@@ -311,6 +311,7 @@ fn effect_hint(e: EqEffect) -> &'static str {
         EqEffect::Echo => tr("Slapback echo with soft feedback"),
         EqEffect::Chorus => tr("Shimmering modulated stereo delay"),
         EqEffect::Reverb => tr("Cavernous reverb tail"),
+        EqEffect::Orbit => tr("The song circles around your head. Use headphones"),
     }
 }
 fn signed(v: f32) -> String {

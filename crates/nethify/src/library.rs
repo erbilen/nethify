@@ -1952,6 +1952,10 @@ impl Desk {
             self.extra.lyric_latin ^= true;
             self.save()
         }
+        if self.setting_switch(ui, tr("Translate lyrics"), self.extra.lyric_translation) {
+            self.toggle_translation()
+        }
+        self.say(ui, tr("Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate."));
         if let Some(b) = self.setting(ui, tr("Timing adjustment")) {
             if icon(
                 ui,

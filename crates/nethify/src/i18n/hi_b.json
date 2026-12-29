@@ -995,5 +995,13 @@
  "Volume reduction": "आवाज़ कितनी घटाएँ",
  "Use custom order and clear the search to move songs.": "गाने खिसकाने के लिए अपना क्रम चुनें और खोज साफ़ करें।",
  "No change": "कोई बदलाव नहीं",
- "Playlist blend": "प्लेलिस्ट मिक्स"
+ "Playlist blend": "प्लेलिस्ट मिक्स",
+ "8D Audio": "8D ऑडियो",
+ "The song circles around your head. Use headphones": "गाना आपके सिर के चारों ओर घूमता है। हेडफ़ोन इस्तेमाल करें",
+ "Couldn’t translate the lyrics": "बोल का अनुवाद नहीं हो सका",
+ "Translate lyrics": "बोल का अनुवाद करें",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "हर पंक्ति को ऐप की भाषा में दिखाता है। अगर Spotify के पास अनुवाद नहीं है, तो बोल Google Translate को भेजे जाते हैं।",
+ "Translation": "अनुवाद",
+ "Ambilight moves with the beat": "Ambilight ताल के साथ चलता है",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "रोशनी बेस के साथ चलती है और कवर से दो रंग लेती है। थोड़ी ज़्यादा बिजली खर्च होती है।"
 }

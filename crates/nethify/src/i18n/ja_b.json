@@ -995,5 +995,13 @@
  "Volume reduction": "音量の下げ幅",
  "Use custom order and clear the search to move songs.": "曲を移動するにはカスタム順にして検索をクリアしてください。",
  "No change": "変更なし",
- "Playlist blend": "プレイリストミックス"
+ "Playlist blend": "プレイリストミックス",
+ "8D Audio": "8Dオーディオ",
+ "The song circles around your head. Use headphones": "曲が頭のまわりを回ります。ヘッドホンをお使いください",
+ "Couldn’t translate the lyrics": "歌詞を翻訳できませんでした",
+ "Translate lyrics": "歌詞を翻訳",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "各行をアプリの言語で表示します。Spotifyに翻訳がない場合、歌詞はGoogle 翻訳に送信されます。",
+ "Translation": "翻訳",
+ "Ambilight moves with the beat": "Ambilightをビートに合わせる",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "光が低音に合わせて動き、カバーから2色を使います。電力の消費が少し増えます。"
 }

@@ -240,7 +240,7 @@ impl Desk {
         found
     }
     /// A sentence below a setting. The search leaves it out.
-    fn say(&self, ui: &mut Ui, s: &str) {
+    pub fn say(&self, ui: &mut Ui, s: &str) {
         if !s.is_empty() && self.v.settings_query.trim().is_empty() {
             ui.styled_text(s, TextStyle::new(14.).wrap(ui.available_width()), muted_color());
         }
@@ -255,6 +255,13 @@ impl Desk {
         if self.setting_switch(ui, "Ambilight", self.extra.ambilight) {
             self.extra.ambilight ^= true;
             self.save()
+        }
+        if self.extra.ambilight {
+            if self.setting_switch(ui, tr("Ambilight moves with the beat"), self.extra.ambilight_beat) {
+                self.extra.ambilight_beat ^= true;
+                self.save()
+            }
+            self.say(ui, tr("The light follows the bass and takes two colors from the cover. Uses a little more power."))
         }
         #[cfg(windows)]
         if self.setting_switch(ui, "Dynamic Island", self.extra.island) {

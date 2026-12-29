@@ -995,5 +995,13 @@
  "Volume reduction": "Reducerea volumului",
  "Use custom order and clear the search to move songs.": "Pentru a muta piese, alege ordinea personalizată și șterge căutarea.",
  "No change": "Fără schimbări",
- "Playlist blend": "Mix de liste"
+ "Playlist blend": "Mix de liste",
+ "8D Audio": "Audio 8D",
+ "The song circles around your head. Use headphones": "Piesa se rotește în jurul capului. Folosește căști",
+ "Couldn’t translate the lyrics": "Versurile nu au putut fi traduse",
+ "Translate lyrics": "Tradu versurile",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "Afișează fiecare vers în limba aplicației. Dacă Spotify nu are o traducere, versurile sunt trimise la Google Traducere.",
+ "Translation": "Traducere",
+ "Ambilight moves with the beat": "Ambilight se mișcă în ritm",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "Lumina urmează basul și ia două culori de pe copertă. Consumă puțin mai multă energie."
 }

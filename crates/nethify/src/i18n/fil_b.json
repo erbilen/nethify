@@ -995,5 +995,13 @@
  "Volume reduction": "Paghina ng tunog",
  "Use custom order and clear the search to move songs.": "Piliin ang sariling ayos at burahin ang paghahanap para maglipat ng kanta.",
  "No change": "Walang pagbabago",
- "Playlist blend": "Halo ng mga playlist"
+ "Playlist blend": "Halo ng mga playlist",
+ "8D Audio": "8D Audio",
+ "The song circles around your head. Use headphones": "Umiikot ang kanta sa paligid ng ulo mo. Gumamit ng headphones",
+ "Couldn’t translate the lyrics": "Hindi naisalin ang lyrics",
+ "Translate lyrics": "Isalin ang lyrics",
+ "Shows each line in the language of the app. If Spotify has no translation, the lyrics are sent to Google Translate.": "Ipinapakita ang bawat linya sa wika ng app. Kung walang salin ang Spotify, ipinapadala ang lyrics sa Google Translate.",
+ "Translation": "Salin",
+ "Ambilight moves with the beat": "Sumasabay ang Ambilight sa beat",
+ "The light follows the bass and takes two colors from the cover. Uses a little more power.": "Sinusundan ng ilaw ang bass at kumukuha ng dalawang kulay sa cover. Gumagamit ng kaunting dagdag na power."
 }
