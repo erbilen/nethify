@@ -357,7 +357,9 @@ impl Desk {
             },
         };
         if user_data::OWN_NAME.is_some() {
-            extra.skin.get_or_insert(Skin::Apple);
+            let new = extra.first_look();
+            // Tests start as new listeners all the time, and look at other things.
+            extra.theme_hint |= new && !cfg!(any(test, feature = "lab"));
         }
         let language_first = extra.language.is_none();
         if language_first {

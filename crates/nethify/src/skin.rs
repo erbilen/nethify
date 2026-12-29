@@ -157,7 +157,67 @@ fn store_to(path: &std::path::Path, skin: Skin) {
     let _ = user_data::write_settings(path, serde_json::Value::Object(all).to_string().as_bytes());
 }
 
+impl Extras {
+    /// Whoever has not chosen a theme gets the one that looks like Spotify. Tells whether that was so.
+    pub fn first_look(&mut self) -> bool {
+        let new = self.skin.is_none();
+        self.skin.get_or_insert(Skin::Spotify);
+        new
+    }
+}
+
+/// How long the hint about the themes stays, in seconds.
+const HINT_STAYS: f64 = 25.;
 impl Desk {
+    /// Tells a new listener at the edge of the window that there are other themes. It goes when it is
+    /// closed, when they are looked at, or after a while.
+    pub fn theme_hint(&mut self, ctx: &mut Context, busy: bool) {
+        let id = Id::new("theme-hint");
+        let seen = matches!(self.route, Route::Themes | Route::Theme(_));
+        let late = self.v.theme_hint_at.is_some_and(|at| ctx.time - at > HINT_STAYS);
+        if self.extra.theme_hint && (seen || late) {
+            self.end_theme_hint()
+        }
+        let shows = self.extra.theme_hint && !busy && !self.v.expanded && self.v.menu.is_none() && !self.updater.visible() && self.pages.contains_key(&self.route);
+        if shows {
+            let at = *self.v.theme_hint_at.get_or_insert(ctx.time);
+            ctx.request_repaint_after(Duration::from_secs_f64((at + HINT_STAYS - ctx.time).max(0.) + 0.05))
+        } else {
+            self.v.theme_hint_at = None
+        }
+        let t = ctx.animate_bool(id, shows, Tuning::SMOOTH).clamp(0., 1.);
+        if t < 0.01 {
+            return;
+        }
+        let s = ctx.screen;
+        let w = (s.width() - 32.).min(340.);
+        let note = tr("You can switch at any time on the Themes page.");
+        let lines = ctx.text.layout(note, &TextStyle::new(13.5).wrap(w - 32.)).size.y;
+        let size = vec2(w, lines + 104.);
+        // Above the player, and in from the right.
+        let area = rect(s.right() - 16. - w + 24. * (1. - t), s.bottom() - 116. - size.y, size.x, size.y);
+        let (mut open, mut close) = (false, false);
+        Panel::new("theme-hint", area).padding(0.).corner(14.).presence(t).order(Order::Window).show(ctx, |ui| {
+            ui.painter().icon(area.min + vec2(26., 26.), 19., Icon::Palette, accent_color());
+            text_snug(ui, sub(area, 44., 14., w - 92., 24.), tr("How should Nethify look?"), 15.5, Weight::Bold, WHITE);
+            close = icon(ui, "theme-hint-close", sub(area, w - 42., 10., 32., 32.), Icon::Close, tr("Close"), false);
+            let l = clamp(ui, note, 13.5, Weight::Regular, w - 32., 6);
+            ui.painter().text(vec2(area.left() + 16., area.top() + 44.), &l, muted_color());
+            let wide = (ui.ctx.measure(tr("Themes"), 14., Weight::Semibold).x + 40.).min(w - 32.);
+            open = pill(ui, "theme-hint-open", sub(area, 16., size.y - 46., wide, 32.), tr("Themes"), None, true)
+        });
+        if open || close {
+            self.end_theme_hint();
+            ctx.request_repaint()
+        }
+        if open {
+            self.visit(Route::Themes)
+        }
+    }
+    fn end_theme_hint(&mut self) {
+        self.extra.theme_hint = false;
+        self.save()
+    }
     pub fn set_skin(&mut self, ctx: &mut Context, skin: Skin) {
         self.use_theme_named(ctx, themes::official(skin))
     }
@@ -180,6 +240,19 @@ impl Desk {
             self.v.pane = Pane::None
         }
         ctx.request_repaint()
+    }
+}
+
+#[test]
+fn a_new_listener_starts_with_spotify_and_a_choice_stays() {
+    let mut e: Extras = serde_json::from_str("{}").unwrap();
+    assert!(e.first_look());
+    assert_eq!(e.skin, Some(Skin::Spotify));
+    assert!(!e.first_look(), "only once");
+    for (skin, _) in Skin::ALL {
+        let mut e = Extras { skin: Some(skin), ..Default::default() };
+        assert!(!e.first_look());
+        assert_eq!((e.skin, e.theme_hint), (Some(skin), false));
     }
 }
 

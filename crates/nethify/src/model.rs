@@ -945,6 +945,9 @@ pub struct Extras {
     /// Its light moves with the bass.
     #[serde(default)]
     pub ambilight_beat: bool,
+    /// A new listener has not been told yet that there are other themes.
+    #[serde(default)]
+    pub theme_hint: bool,
     #[serde(default)]
     pub island: bool,
     #[serde(default)]
@@ -1173,6 +1176,8 @@ pub struct View {
     /// By song. `None` while they are worked out.
     pub readings: HashMap<String, Option<Arc<Vec<nethify_core::readings::LineReading>>>>,
     pub ambilight: shell::Beat,
+    /// Since when the hint about the themes is there.
+    pub theme_hint_at: Option<f64>,
     #[cfg(windows)]
     pub sung: verse::Sung,
     /// The song that went into the played ones last.

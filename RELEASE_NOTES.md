@@ -1,9 +1,11 @@
-# Nethify 1.1.2
+# Nethify 1.1.3
 
 ## What’s new
 
-- **Lyrics translation is gone:** It did not work reliably, so its button and setting were removed. Nethify no longer sends lyrics to Google Translate. Lyrics in Dynamic Island, 8D Audio and Ambilight with the beat stay as they are.
+- **Spotify theme first:** New installs start with the classic Spotify theme instead of Apple Music. The theme you use now stays as it is.
+- **A hint about themes:** After the first sign-in a small card at the edge says where to change the theme. It leaves by itself and does not come back.
 
 ## Yenilikler
 
-- **Şarkı sözü çevirisi kaldırıldı:** Güvenilir çalışmadığı için düğmesi ve ayarı kaldırıldı. Nethify artık şarkı sözlerini Google Çeviri’ye göndermiyor. Dynamic Island’daki sözler, 8D ses ve ritme uyan Ambilight aynen duruyor.
+- **Önce Spotify teması:** İlk kez yükleyenlerde artık Apple Music yerine klasik Spotify teması açılıyor. Şu an kullandığın tema değişmez.
+- **Tema hatırlatması:** İlk girişten sonra kenarda çıkan küçük kart, temanın nereden değiştirileceğini gösteriyor. Kendiliğinden kapanır ve bir daha çıkmaz.

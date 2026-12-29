@@ -7600,6 +7600,33 @@ async fn spotify_library_search_opens_in_its_line() {
         assert!(w.desk().v.library_query.is_empty() && w.host.ctx.key_focus().is_none());
     }
 }
+/// A new listener is told about the themes at the edge of the window, once.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs NETHIFY_FIXTURE and a GPU"]
+async fn a_new_listener_hears_about_the_themes() {
+    let hint = "theme-hint-";
+    for (tag, language) in [("en", i18n::Language::English), ("tr", i18n::Language::Turkish), ("de", i18n::Language::German)] {
+        let mut w = Walk::playing(NORMAL).await;
+        w.app.0.set_skin(&mut w.host.ctx, Skin::Spotify);
+        i18n::set(language);
+        w.wait().await;
+        assert!(w.find(tr("Close")).is_none());
+        w.desk().extra.theme_hint = true;
+        w.wait().await;
+        w.wait().await;
+        w.save(&format!("{hint}{tag}"));
+        if tag == "en" {
+            w.click("Close");
+            w.wait().await;
+            assert!(!w.desk().extra.theme_hint && w.find("Close").is_none());
+            w.desk().extra.theme_hint = true;
+            w.go(Route::Themes).await;
+            w.wait().await;
+            assert!(!w.desk().extra.theme_hint, "whoever finds them needs no hint");
+        }
+    }
+    i18n::set(i18n::Language::English);
+}
 /// Themes are tried, removed, written and dropped on the window. All of it happens in the folder of
 /// the made-up profile.
 #[tokio::test(flavor = "multi_thread")]

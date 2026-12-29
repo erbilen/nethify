@@ -635,6 +635,7 @@ impl Desk {
         let light = ctx.set_negative(false);
         self.dj_panel(ctx);
         ctx.set_negative(light);
+        self.theme_hint(ctx, show_news);
         // Its menus open above it.
         self.feed_window(ctx);
         self.menu(ctx);
