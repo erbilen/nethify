@@ -64,11 +64,18 @@ Sözler söylendikçe kelime kelime dolar. Panel için <kbd>L</kbd>, tam ekran i
 - Profil fotoğrafını ve banner’ını yalnızca bu cihazda görünecek şekilde değiştir.
 - 39 dil.
 
+**Zorunlu güncelleme**
+- Açılışta ve her 15 dakikada bir yeni sürüm arar.
+- Güncellemeyi kendisi indirir, ilerlemeyi uygulamada gösterir.
+- Kurmadan önce dosyayı SHA-256 ile doğrular.
+- **Güncelle ve yeniden başlat** düğmesi güncellemeyi kurup Nethify’ı yeniden açar.
+- Güncelleme kontrolü başarısız olursa dinlemeye devam edebilirsin.
+
 ## Kurulum
 
 [Son sürümü](https://github.com/erbilen/nethify/releases/latest) indir. Kurmak için **Setup** veya **Kurulum** yazan dosyayı, taşınabilir kullanım için diğer EXE’yi seç. Sonra Spotify hesabınla giriş yap.
 
-Nethify açılışta ve her 15 dakikada bir [yeni sürüm](https://github.com/erbilen/nethify/releases) arar. Zorunlu güncellemeyi kendisi indirir ve SHA-256 ile doğrular. Uygulamak için güncelleme ve yeniden başlatma düğmesine bas. Kontrol başarısız olursa dinlemeye devam edebilirsin. Ayarlar `%LOCALAPPDATA%\nethify` klasöründedir.
+Ayarlar `%LOCALAPPDATA%\nethify` klasöründedir.
 
 <details>
 <summary><b>Spotify profil bağlantılarını Nethify’da aç</b></summary>

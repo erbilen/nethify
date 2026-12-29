@@ -63,11 +63,18 @@ Three looks: **Spotify**, **Liquid Glass** and **Apple Music**. Add one of 15 co
 - OBS overlay: add the address from **Settings** as a Browser source.
 - 39 languages.
 
+**Required updates**
+- Looks for a new release at startup and every 15 minutes.
+- Downloads the update by itself and shows the progress in the app.
+- Checks the file with SHA-256 before it can be installed.
+- **Update & Restart** installs it and opens Nethify again.
+- If the check for updates fails, you can keep listening.
+
 ## Install
 
 Get the [latest release](https://github.com/erbilen/nethify/releases/latest). Choose the **Setup** file to install, or the other EXE for portable use. Then sign in with your Spotify account.
 
-Nethify looks for [new releases](https://github.com/erbilen/nethify/releases) at startup and every 15 minutes. It downloads a required update by itself and checks its SHA-256. Press **Update & Restart** to apply it. If the check fails, you can keep listening. Settings are in `%LOCALAPPDATA%\nethify`.
+Settings are in `%LOCALAPPDATA%\nethify`.
 
 <details>
 <summary><b>Open Spotify profile links in Nethify</b></summary>
