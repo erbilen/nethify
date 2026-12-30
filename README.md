@@ -14,9 +14,15 @@
 
 The cover and the lyrics of the song move behind your desktop icons at 60 frames per second. Turn it on in **Themes → Appearance → Live wallpaper**.
 
-<a href="docs/screenshots/duvar-kagidi.mp4?raw=true"><img src="docs/screenshots/duvar-kagidi.webp" width="100%" alt="Live wallpaper with the cover and lyrics of Diseasë"></a>
+<a href="https://github.com/user-attachments/assets/465129a2-dd7d-42f6-8ab9-d14e27b7b792"><img src="docs/screenshots/duvar-kagidi.webp" width="100%" alt="Live wallpaper with the cover and lyrics of Diseasë"></a>
 
-<p align="center"><a href="docs/screenshots/duvar-kagidi.mp4?raw=true"><b>▶ Watch with sound</b></a></p>
+<details>
+<summary><b>▶ Watch with sound</b></summary>
+<br>
+
+https://github.com/user-attachments/assets/465129a2-dd7d-42f6-8ab9-d14e27b7b792
+
+</details>
 
 ## Lyrics in full screen
 
