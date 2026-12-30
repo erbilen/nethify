@@ -17,6 +17,13 @@ pub struct Ambient {
     /// The line that is sung, and since when.
     line: (String, String, f64),
 }
+/// Pictures in a second that are offered for the wallpaper. 0 is as many as the computer can draw.
+#[cfg(any(windows, feature = "lab", test))]
+pub const RATES: [u16; 4] = [60, 90, 120, 0];
+#[cfg(any(windows, feature = "lab", test))]
+pub fn rate(saved: Option<u16>) -> u16 {
+    saved.filter(|r| RATES.contains(r)).unwrap_or(60)
+}
 pub fn minutes(saved: Option<u16>) -> u16 {
     saved.filter(|m| MINUTES.contains(m)).unwrap_or(2)
 }
@@ -315,6 +322,31 @@ impl Desk {
                 self.extra.wallpaper ^= true;
                 self.save()
             }
+            if self.extra.wallpaper {
+                let label = said("Wallpaper frame rate", "Duvar kağıdı kare hızı");
+                let about = said(
+                    "More frames move smoother and use more of the processor and the graphics card. More than your monitor can show is not seen. Unlimited draws as many as the computer can and may heat it up. Eco mode always uses 30.",
+                    "Yüksek kare hızı daha akıcıdır, işlemciyi ve ekran kartını daha çok kullanır. Monitörünün gösterebildiğinden fazlası görünmez. Sınırsız, bilgisayarın çizebildiği kadar çizer ve onu ısıtabilir. Eko modda hep 30 kullanılır.",
+                );
+                let names = ["60", said("90 (recommended)", "90 (önerilir)"), "120", said("Unlimited", "Sınırsız")];
+                let size = library::choice_width(ui, &names);
+                if let Some(b) = self.setting_about(ui, label, about, size) {
+                    let now = rate(self.extra.wallpaper_fps);
+                    let mut at = RATES.iter().position(|r| *r == now).unwrap_or(0);
+                    if ui.in_rect("wallpaper-fps", b, |ui| ui.add(Segmented::new(&mut at, &names).width(b.width()))).changed() {
+                        self.extra.wallpaper_fps = Some(RATES[at]);
+                        self.save()
+                    }
+                }
+                let about = said(
+                    "Songs that have a Canvas, the short looping video of Spotify, show it instead of the cover. It has no sound of its own. Not with reduced motion.",
+                    "Canvas’ı (Spotify’ın kısa, dönen videosu) olan şarkılarda kapağın yerinde o oynar. Kendi sesi yoktur. Hareketi azalt açıkken oynamaz.",
+                );
+                if self.switch_about(ui, said("Videos in the wallpaper", "Duvar kağıdında klipler"), about, self.extra.wallpaper_clip) {
+                    self.extra.wallpaper_clip ^= true;
+                    self.save()
+                }
+            }
         }
     }
 }
@@ -338,6 +370,10 @@ mod tests {
         let at = [12, 29, 2, 9, 5];
         assert_eq!(date(at, Language::Turkish), "29 Aralık Salı");
         assert_eq!(date(at, Language::English), "Tuesday, December 29");
+    }
+    #[test]
+    fn only_the_offered_rates_count() {
+        assert_eq!([None, Some(90), Some(0), Some(75)].map(rate), [60, 90, 0, 60]);
     }
     #[test]
     fn only_the_offered_waits_count() {

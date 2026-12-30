@@ -12,7 +12,7 @@
 
 ## Live wallpaper
 
-The cover and the lyrics of the song move behind your desktop icons at 60 frames per second. Turn it on in **Themes → Appearance → Live wallpaper**.
+The cover and the lyrics of the song move behind your desktop icons at 60, 90, 120 or unlimited frames per second. Turn it on in **Themes → Appearance → Live wallpaper**. With **Videos in the wallpaper**, songs that have a Canvas play it instead of the cover.
 
 <img src="docs/screenshots/duvar-kagidi.webp" width="100%" alt="Live wallpaper with the cover and lyrics of Diseasë">
 
