@@ -12,7 +12,7 @@
 
 ## Canlı duvar kağıdı
 
-Çalan şarkının kapağı ve sözleri, masaüstü simgelerinin arkasında saniyede 60, 90, 120 ya da sınırsız kareyle akar. **Temalar → Görünüm → Canlı duvar kağıdı** ile aç. **Duvar kağıdında klipler** açıkken Canvas’ı olan şarkılarda kapağın yerinde o oynar.
+Çalan şarkının kapağı ve sözleri, masaüstü simgelerinin arkasında saniyede 60, 90, 120 ya da sınırsız kareyle akar. **Temalar → Görünüm → Canlı duvar kağıdı** ile aç.
 
 <img src="docs/screenshots/tr/duvar-kagidi.webp" width="100%" alt="Akila’nın kapağı ve sözleriyle canlı duvar kağıdı">
 

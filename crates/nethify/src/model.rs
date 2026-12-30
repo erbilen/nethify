@@ -974,8 +974,6 @@ pub struct Extras {
     pub ambient_stays: bool,
     /// The song is the wallpaper of the desktop, see [`wallpaper`].
     pub wallpaper: bool,
-    /// The Canvas of the song plays there instead of its cover.
-    pub wallpaper_clip: bool,
     /// Its pictures in a second, see [`ambient::RATES`].
     pub wallpaper_fps: Option<u16>,
     /// What changes while a game runs, and how it was before the one that runs now.

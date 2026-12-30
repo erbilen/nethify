@@ -338,14 +338,6 @@ impl Desk {
                         self.save()
                     }
                 }
-                let about = said(
-                    "Songs that have a Canvas, the short looping video of Spotify, show it instead of the cover. It has no sound of its own. Not with reduced motion.",
-                    "Canvas’ı (Spotify’ın kısa, dönen videosu) olan şarkılarda kapağın yerinde o oynar. Kendi sesi yoktur. Hareketi azalt açıkken oynamaz.",
-                );
-                if self.switch_about(ui, said("Videos in the wallpaper", "Duvar kağıdında klipler"), about, self.extra.wallpaper_clip) {
-                    self.extra.wallpaper_clip ^= true;
-                    self.save()
-                }
             }
         }
     }

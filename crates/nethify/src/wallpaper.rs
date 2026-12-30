@@ -1,8 +1,7 @@
 //! The song as the wallpaper of the desktop: the cover, the lyrics next to it, and light in the colors
 //! of the cover that wanders behind them. It is a window of its own below the icons, drawn by the
 //! graphics card. The wallpaper of the listener is never changed and is back when this is gone.
-use super::{ambient, aura, cover_cache, media, model::item_title, native, verse::SungLine, worker, Desk};
-use nethify_core::{canvas, pathfinder::Pathfinder};
+use super::{ambient, aura, cover_cache, media, model::item_title, verse::SungLine, Desk};
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -30,8 +29,6 @@ use windows_numerics::{Matrix3x2, Vector2};
 const COVER: u32 = 640;
 /// Height of the picture of the light.
 const LIGHT: u32 = 135;
-/// Sides of the pictures of a video.
-const CLIP: (usize, usize) = (360, 640);
 const CLASS: PCWSTR = w!("NethifyWallpaper");
 
 #[derive(Clone)]
@@ -64,59 +61,7 @@ fn scene() -> std::sync::MutexGuard<'static, Option<Scene>> {
     SCENE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The video of the song that plays. It is loaded here and not by the player, which lets go of its own when
-/// the window is minimized, and just then the desktop is seen.
-struct Reel {
-    uri: String,
-    task: Option<tokio::task::JoinHandle<()>>,
-    frames: Option<Frames>,
-}
-type Frames = Arc<Vec<Arc<Vec<u8>>>>;
-static REEL: Mutex<Reel> = Mutex::new(Reel { uri: String::new(), task: None, frames: None });
-fn reel() -> std::sync::MutexGuard<'static, Reel> {
-    REEL.lock().unwrap_or_else(|e| e.into_inner())
-}
-/// Loads the video of `uri` if there is one. Nothing is kept of any other, and "" only lets go.
-fn want_clip(jobs: Option<&worker::Jobs>, uri: &str) {
-    let mut r = reel();
-    if r.uri == uri {
-        return;
-    }
-    if let Some(t) = r.task.take() {
-        t.abort()
-    }
-    (r.uri, r.frames) = (uri.to_owned(), None);
-    let Some(api) = jobs.filter(|_| uri.starts_with("spotify:track:")).map(|j| j.api.clone()) else { return };
-    let uri = uri.to_owned();
-    r.task = Some(tokio::spawn(async move {
-        for wait in [0, 5, 20] {
-            tokio::time::sleep(Duration::from_secs(wait)).await;
-            let info = match canvas::load_canvas(&Pathfinder::new(api.clone()), &uri).await {
-                Ok(Some(info)) if info.kind.starts_with("VIDEO") => info,
-                // It has none.
-                Ok(_) => return,
-                Err(_) => continue,
-            };
-            let Ok(bytes) = canvas::download_canvas(&api, &info).await else { continue };
-            if bytes.len() > 24 << 20 {
-                return;
-            }
-            let frames = tokio::task::spawn_blocking(move || native::decode_canvas_at(bytes, CLIP)).await.ok().flatten().unwrap_or_default();
-            let mut r = reel();
-            if r.uri == uri && !frames.is_empty() {
-                r.frames = Some(Arc::new(frames))
-            }
-            return;
-        }
-    }))
-}
-
 pub fn sync(d: &Desk, lines: Arc<Vec<SungLine>>) {
-    show(d, lines);
-    let uri = scene().as_ref().filter(|s| d.extra.wallpaper_clip && !s.still).map(|s| s.uri.clone());
-    want_clip(Some(&d.jobs), uri.as_deref().unwrap_or_default())
-}
-fn show(d: &Desk, lines: Arc<Vec<SungLine>>) {
     let a = &d.audio;
     let mut s = scene();
     if !d.extra.wallpaper {
@@ -167,7 +112,6 @@ fn show(d: &Desk, lines: Arc<Vec<SungLine>>) {
 /// Takes it away, and waits a moment until the desktop is as before.
 pub fn stop() {
     *scene() = None;
-    want_clip(None, "");
     let start = Instant::now();
     while RUNS.load(Ordering::Acquire) && start.elapsed() < Duration::from_millis(600) {
         std::thread::sleep(Duration::from_millis(15))
@@ -283,52 +227,12 @@ struct Row {
     top: f32,
     high: f32,
 }
-/// A video that is shown, and its picture of now.
-struct Film {
-    id: u64,
-    uri: String,
-    frames: Frames,
-    /// The light when it began, which only moves while the song plays.
-    from: f32,
-    at: usize,
-    /// Blue, green, red and alpha.
-    pixels: Vec<u8>,
-}
-impl Film {
-    fn new(id: u64, uri: String, frames: Frames, light: f32) -> Self {
-        let pixels = bgra(&frames[0], CLIP);
-        Self { id, uri, frames, from: light, at: 0, pixels }
-    }
-    fn go(&mut self, light: f32) {
-        let at = ((light - self.from).max(0.) as f64 * worker::FPS) as usize % self.frames.len();
-        if at != self.at {
-            (self.at, self.pixels) = (at, bgra(&self.frames[at], CLIP))
-        }
-    }
-}
-/// The colors of a picture of a video, which has its brightness first and then a color for every four pixels.
-fn bgra(nv12: &[u8], (w, h): (usize, usize)) -> Vec<u8> {
-    let (bright, tint) = nv12.split_at(w * h);
-    let mut out = Vec::with_capacity(w * h * 4);
-    for y in 0..h {
-        for x in 0..w {
-            let c = y / 2 * w + (x & !1);
-            let l = (bright[y * w + x] as f32 - 16.) * 1.1644;
-            let (u, v) = (tint[c] as f32 - 128., tint[c + 1] as f32 - 128.);
-            // BT.709, the colors of HD. `as` keeps them from 0 to 255.
-            out.extend([(l + 2.1124 * u).round() as u8, (l - 0.2132 * u - 0.5329 * v).round() as u8, (l + 1.7927 * v).round() as u8, 255])
-        }
-    }
-    out
-}
 /// What one picture shows.
 struct Shot<'a> {
     scene: &'a Scene,
     /// The cover, and the one before it while that fades.
     art: &'a Art,
     old: Option<&'a Art>,
-    /// The video over the cover, and how far it is there.
-    film: Option<(&'a Film, f32)>,
     /// How far the new cover is there.
     fade: f32,
     /// Seconds for the light, and since the last picture.
@@ -342,8 +246,6 @@ struct Paint {
     w: f32,
     h: f32,
     covers: Vec<(u64, ID2D1Bitmap)>,
-    /// The video and which of its pictures it is.
-    film: Option<((u64, usize), ID2D1Bitmap)>,
     rows: Vec<Option<Row>>,
     /// The lyrics the rows were made of.
     of: Option<Arc<Vec<SungLine>>>,
@@ -356,7 +258,7 @@ struct Paint {
 }
 impl Paint {
     fn new(to: ID2D1RenderTarget, write: IDWriteFactory, w: f32, h: f32) -> Self {
-        Self { to, write, w, h, covers: Vec::new(), film: None, rows: Vec::new(), of: None, scroll: None, beside: None, grain: None, glow: None }
+        Self { to, write, w, h, covers: Vec::new(), rows: Vec::new(), of: None, scroll: None, beside: None, grain: None, glow: None }
     }
     unsafe fn picture(&self, pixels: &[u8], w: u32, h: u32) -> windows::core::Result<ID2D1Bitmap> {
         let format = D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED };
@@ -403,37 +305,13 @@ impl Paint {
                 self.covers.push((art.id, picture))
             }
             let Some((_, picture)) = self.covers.iter().find(|c| c.0 == art.id) else { return Ok(()) };
-            self.fill(picture, (COVER as f32, COVER as f32), &shape, opacity)
-        }
-    }
-    /// Fills all of the shape with the middle of a picture.
-    unsafe fn fill(&self, picture: &ID2D1Bitmap, (w, h): (f32, f32), shape: &D2D1_ROUNDED_RECT, opacity: f32) -> windows::core::Result<()> {
-        let r = shape.rect;
-        let k = ((r.right - r.left) / w).max((r.bottom - r.top) / h);
-        let (left, top) = ((r.left + r.right - w * k) * 0.5, (r.top + r.bottom - h * k) * 0.5);
-        unsafe {
-            let props = D2D1_BRUSH_PROPERTIES { opacity, transform: Matrix3x2 { M11: k, M12: 0., M21: 0., M22: k, M31: left, M32: top } };
+            let k = (at.right - at.left) / COVER as f32;
+            let props = D2D1_BRUSH_PROPERTIES { opacity, transform: Matrix3x2 { M11: k, M12: 0., M21: 0., M22: k, M31: at.left, M32: at.top } };
             let brush = self.to.CreateBitmapBrush(picture, None, Some(&props))?;
             brush.SetInterpolationMode(D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-            self.to.FillRoundedRectangle(shape, &brush);
+            self.to.FillRoundedRectangle(&shape, &brush);
         }
         Ok(())
-    }
-    unsafe fn film(&mut self, film: &Film, at: D2D_RECT_F, corner: f32, opacity: f32) -> windows::core::Result<()> {
-        let (w, h) = (CLIP.0 as u32, CLIP.1 as u32);
-        let now = (film.id, film.at);
-        unsafe {
-            match &mut self.film {
-                Some((of, _)) if *of == now => {}
-                Some((of, picture)) => {
-                    picture.CopyFromMemory(None, film.pixels.as_ptr().cast(), w * 4)?;
-                    *of = now
-                }
-                None => self.film = Some((now, self.picture(&film.pixels, w, h)?)),
-            }
-            let Some((_, picture)) = &self.film else { return Ok(()) };
-            self.fill(picture, (w as f32, h as f32), &D2D1_ROUNDED_RECT { rect: at, radiusX: corner, radiusY: corner }, opacity)
-        }
     }
     unsafe fn draw(&mut self, shot: &Shot) -> windows::core::Result<()> {
         unsafe {
@@ -479,36 +357,25 @@ impl Paint {
             self.beside = Some(beside);
             // The cover, with its light around it.
             let side = 440. * k;
-            // A video is upright, so the cover grows into its shape.
-            let there = shot.film.map_or(0., |f| f.1);
-            let high = side + 180. * k * there;
-            let across = side + (high * CLIP.0 as f32 / CLIP.1 as f32 - side) * there;
             let (x, y) = (w * (0.5 - 0.21 * beside), h * 0.5 - 62. * k);
             // It is as smooth in small, and looks the same with every graphics card.
-            let (wide, down) = ((LIGHT as f32 * w / h).round().clamp(32., 640.) as u32, LIGHT);
-            let pixels = aura::picture(wide as usize, down as usize, shot.light, colors, ([x / w, y / h], high / h));
+            let (across, down) = ((LIGHT as f32 * w / h).round().clamp(32., 640.) as u32, LIGHT);
+            let pixels = aura::picture(across as usize, down as usize, shot.light, colors, ([x / w, y / h], side / h));
             if self.glow.is_none() {
-                self.glow = Some(self.picture(&pixels, wide, down)?)
+                self.glow = Some(self.picture(&pixels, across, down)?)
             }
             if let Some(glow) = &self.glow {
-                glow.CopyFromMemory(None, pixels.as_ptr().cast(), wide * 4)?;
+                glow.CopyFromMemory(None, pixels.as_ptr().cast(), across * 4)?;
                 self.to.DrawBitmap(glow, Some(&area(0., 0., w, h)), 1., D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None)
             }
-            let at = area(x - across * 0.5, y - high * 0.5, across, high);
+            let at = area(x - side * 0.5, y - side * 0.5, side, side);
             if let Some(old) = shot.old.filter(|_| shot.fade < 1.) {
                 self.cover(old, at, 26. * k, 1.)?
             }
-            // Nothing is seen of the cover below a whole video.
-            if there < 1. {
-                self.cover(shot.art, at, 26. * k, shot.fade)?
-            }
-            match shot.film {
-                Some((film, there)) => self.film(film, at, 26. * k, there)?,
-                None => self.film = None,
-            }
+            self.cover(shot.art, at, 26. * k, shot.fade)?;
             let white = self.to.CreateSolidColorBrush(&f(1., 1., 1., 1.), None)?;
             let wide = 640. * k;
-            let mut below = y + high * 0.5 + 30. * k;
+            let mut below = y + side * 0.5 + 30. * k;
             for (words, size, bold, opacity) in [(&s.title, 38., true, 1.), (&s.artist, 25., false, 0.72)] {
                 let l = self.layout(words, size * k, bold, wide, true, true)?;
                 white.SetOpacity(opacity);
@@ -707,8 +574,6 @@ unsafe fn run() -> windows::core::Result<()> {
         let mut art = art_of(0, None);
         let mut old: Option<Art> = None;
         let mut light = 0.;
-        let mut film: Option<Film> = None;
-        let (mut films, mut there) = (0, 0f32);
         let mut pace = Pace::new();
         let mut last = Instant::now();
         loop {
@@ -747,29 +612,7 @@ unsafe fn run() -> windows::core::Result<()> {
             }
             let fade = if s.still { 1. } else { ((now - art.since).as_secs_f32() / 0.9).min(1.) };
             let fade = fade * fade * (3. - 2. * fade);
-            // The video of the song before goes first, and only then the next one comes.
-            if film.is_none() {
-                let next = reel();
-                if let Some(frames) = next.frames.clone().filter(|_| next.uri == s.uri) {
-                    drop(next);
-                    films += 1;
-                    film = Some(Film::new(films, s.uri.clone(), frames, light))
-                }
-            }
-            let stays = film.as_ref().is_some_and(|f| {
-                let r = reel();
-                f.uri == s.uri && r.uri == s.uri && r.frames.is_some()
-            });
-            let step = if s.still { 1. } else { dt / 0.6 };
-            there = (there + if stays { step } else { -step }).clamp(0., 1.);
-            if !stays && there <= 0. {
-                film = None
-            }
-            if let Some(f) = &mut film {
-                f.go(light)
-            }
-            let shown = there * there * (3. - 2. * there);
-            let moves = s.playing && !s.still || fade < 1. || film.is_some() && there < 1.;
+            let moves = s.playing && !s.still || fade < 1.;
             let (mut seen, mut failed) = (false, false);
             screens.retain_mut(|screen| {
                 if covered(&screen.area) {
@@ -778,7 +621,7 @@ unsafe fn run() -> windows::core::Result<()> {
                 seen = true;
                 let first = screen.drawn.is_none();
                 let gone = screen.drawn.map_or(0., |at| (now - at).as_secs_f32());
-                let shot = Shot { scene: &s, art: &art, old: old.as_ref(), film: film.as_ref().map(|f| (f, shown)), fade, light, dt: gone };
+                let shot = Shot { scene: &s, art: &art, old: old.as_ref(), fade, light, dt: gone };
                 if screen.paint.as_mut().is_none_or(|p| p.draw(&shot).is_err()) {
                     // The graphics card was changed or reset.
                     looked = None;
@@ -833,17 +676,6 @@ mod tests {
         }
     }
     #[test]
-    fn a_video_goes_round_with_the_music() {
-        let plain = |y: u8| Arc::new([vec![y; CLIP.0 * CLIP.1], vec![128; CLIP.0 * CLIP.1 / 2]].concat());
-        let mut f = Film::new(1, String::new(), Arc::new(vec![plain(16), plain(235), plain(126)]), 10.);
-        assert_eq!((f.at, &f.pixels[..4]), (0, &[0, 0, 0, 255][..]));
-        let mut at = |pictures: f32| {
-            f.go(10. + pictures / worker::FPS as f32);
-            (f.at, f.pixels[0])
-        };
-        assert_eq!([at(1.5), at(2.5), at(3.5)], [(1, 255), (2, 128), (0, 0)]);
-    }
-    #[test]
     fn it_keeps_sixty_pictures_a_second() {
         // The machine may be busy with other tests, so the best of some tries counts.
         let best = (0..5).map(|_| {
@@ -887,7 +719,7 @@ mod tests {
                 let mut screen = Screen::new(&d2, &write, Place { parent, under }, all).unwrap();
                 let (scene, art) = (song(vec![SungLine { from: 0, until: 20_000, words: "a".into() }]), art_of(0, None));
                 step(line!());
-                screen.paint.as_mut().unwrap().draw(&Shot { scene: &scene, art: &art, old: None, film: None, fade: 1., light: 0., dt: 0. }).unwrap();
+                screen.paint.as_mut().unwrap().draw(&Shot { scene: &scene, art: &art, old: None, fade: 1., light: 0., dt: 0. }).unwrap();
                 step(line!());
                 if under.is_some() {
                     assert_eq!(GetWindow(icons, GW_HWNDNEXT).unwrap(), screen.hwnd, "right below the icons");
@@ -928,17 +760,11 @@ mod tests {
             let target = d2.CreateDCRenderTarget(&properties()).unwrap();
             let all = RECT { left: 0, top: 0, right: W, bottom: H };
             let mut shots = Vec::new();
-            // Its second picture is red.
-            let gray = vec![128; CLIP.0 * CLIP.1 * 3 / 2];
-            let mut red = vec![63; CLIP.0 * CLIP.1];
-            red.extend([102, 240].repeat(CLIP.0 * CLIP.1 / 4));
-            let mut film = Film::new(1, "spotify:track:a".into(), Arc::new(vec![Arc::new(gray), Arc::new(red)]), 0.);
-            film.go(1.5 / worker::FPS as f32);
-            for (n, (lines, light, video)) in [(lines.clone(), 3., 0.), (lines, 9., 0.), (vec![], 3., 0.), (vec![], 3., 1.)].into_iter().enumerate() {
+            for (n, (lines, light)) in [(lines.clone(), 3.), (lines, 9.), (vec![], 3.)].into_iter().enumerate() {
                 target.BindDC(dc, &all).unwrap();
                 let mut paint = Paint::new(target.cast().unwrap(), write.clone(), W as f32, H as f32);
                 let scene = song(lines);
-                paint.draw(&Shot { scene: &scene, art: &art, old: None, film: (video > 0.).then_some((&film, video)), fade: 1., light, dt: 0.03 }).unwrap();
+                paint.draw(&Shot { scene: &scene, art: &art, old: None, fade: 1., light, dt: 0.03 }).unwrap();
                 let _ = GdiFlush();
                 let data = std::slice::from_raw_parts(bits as *const u8, (W * H * 4) as usize).to_vec();
                 if let Some(dir) = std::env::var_os("NETHIFY_WALLPAPER") {
@@ -955,13 +781,6 @@ mod tests {
             assert!(white(&shots[0], W * 54 / 100, W) > 200, "the line that is sung");
             assert_eq!(white(&shots[2], W * 80 / 100, W), 0, "nothing is beside the cover without lyrics");
             assert!(shots[0] != shots[1], "the light moves");
-            // Above where the cover ends, in the middle.
-            let up = |d: &[u8]| {
-                let i = ((H / 2 - 41 - 180) * W + W / 2) as usize * 4;
-                [d[i + 2], d[i + 1], d[i]]
-            };
-            assert!(up(&shots[3])[0] > 245 && up(&shots[3])[1] < 10, "the video is there and higher than the cover: {:?}", up(&shots[3]));
-            assert!(up(&shots[2])[0] < 245, "only with a video");
             SelectObject(dc, before);
             let _ = DeleteDC(dc);
             let _ = DeleteObject(bitmap.into());
