@@ -1,9 +1,11 @@
-# Nethify 1.3.2
+# Nethify 1.3.3
 
 ## What’s new
 
-- **Dynamic Island:** It now shrinks as smoothly as it opens. In Temporary mode it gets small before it leaves, and it no longer vanishes when you switch to another window. It moves at 60 frames per second.
+- **Videos in the live wallpaper:** Songs that have a Canvas, the short looping video of Spotify, can play it instead of the cover. Turn on **Videos in the wallpaper** below **Live wallpaper**.
+- **Frame rate of the live wallpaper:** Choose 60, 90 (recommended), 120 or unlimited, whatever suits your computer. Eco mode always uses 30.
 
 ## Yenilikler
 
-- **Dynamic Island:** Artık açıldığı gibi yumuşakça küçülüyor. Geçici modda gitmeden önce küçülüyor, başka bir pencereye geçince de birden kaybolmuyor. Hareketleri saniyede 60 kare.
+- **Canlı duvar kağıdında klipler:** Canvas’ı (Spotify’ın kısa, dönen videosu) olan şarkılarda kapağın yerinde o oynayabilir. **Canlı duvar kağıdı**’nın altındaki **Duvar kağıdında klipler** ile aç.
+- **Canlı duvar kağıdının kare hızı:** Bilgisayarına göre 60, 90 (önerilir), 120 ya da sınırsız seç. Eko modda hep 30 kullanılır.
