@@ -2140,6 +2140,12 @@ impl Desk {
                 for part in include_str!("../../../LICENSE").replace("\r\n", "\n").split("\n\n") {
                     note(ui, &part.replace('\n', " "))
                 }
+                // The license above is only for our own code, so this one says what it belongs to.
+                note(ui, said(
+                    "The code of Nethify itself is under the MIT license above. The part that decodes the audio is from the project SpotiRip-Lossless, was adapted for Nethify, and is under CC BY-NC-SA 4.0.",
+                    "Nethify’ın kendi kodu yukarıdaki MIT lisansıyla sunulur. Ses çözme bölümü SpotiRip-Lossless projesinden alınıp Nethify’a uyarlanmıştır ve CC BY-NC-SA 4.0 lisanslıdır.",
+                ));
+                ui.hyperlink("SpotiRip-Lossless", "https://github.com/mcbabel/SpotiRip-Lossless");
                 ui.hyperlink("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/");
             }
         }
