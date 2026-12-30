@@ -14,9 +14,15 @@
 
 Çalan şarkının kapağı ve sözleri, masaüstü simgelerinin arkasında saniyede 60 kareyle akar. **Temalar → Görünüm → Canlı duvar kağıdı** ile aç.
 
-<a href="docs/screenshots/tr/duvar-kagidi.mp4?raw=true"><img src="docs/screenshots/tr/duvar-kagidi.webp" width="100%" alt="Akila’nın kapağı ve sözleriyle canlı duvar kağıdı"></a>
+<img src="docs/screenshots/tr/duvar-kagidi.webp" width="100%" alt="Akila’nın kapağı ve sözleriyle canlı duvar kağıdı">
 
-<p align="center"><a href="docs/screenshots/tr/duvar-kagidi.mp4?raw=true"><b>▶ Sesli izle</b></a></p>
+<details>
+<summary><b>▶ Sesli izle</b></summary>
+<br>
+
+https://github.com/user-attachments/assets/9fa86e5f-2971-425a-820e-955cd59012b5
+
+</details>
 
 ## Tam ekran sözler
 
