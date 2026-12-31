@@ -6860,7 +6860,7 @@ async fn icon_of_the_app_in_settings() {
                 w.wait().await;
                 assert_eq!((w.desk().extra.icon, chosen()), (icon, icon));
                 let nodes: Vec<_> = w.host.ctx.access_nodes().iter().filter(|n| n.label.starts_with("App icon: ")).map(|n| n.rect).collect();
-                assert!(nodes.len() == 6 && nodes.iter().all(|r| w.host.ctx.screen.contains(r.min) && w.host.ctx.screen.contains(r.max)), "{name} {tag}: {nodes:?}");
+                assert!(nodes.len() == AppIcon::ALL.len() && nodes.iter().all(|r| w.host.ctx.screen.contains(r.min) && w.host.ctx.screen.contains(r.max)), "{name} {tag}: {nodes:?}");
             }
             w.click("App icon: Dark");
             w.wait().await;

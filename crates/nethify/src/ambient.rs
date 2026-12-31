@@ -52,7 +52,7 @@ fn screen_taken() -> bool {
     false
 }
 /// Month, day, weekday from Sunday, hour and minute here.
-fn local_time() -> [usize; 5] {
+pub fn local_time() -> [usize; 5] {
     #[cfg(windows)]
     {
         let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
@@ -70,7 +70,7 @@ fn local_time() -> [usize; 5] {
         [t.tm_mon + 1, t.tm_mday, t.tm_wday, t.tm_hour, t.tm_min].map(|v| v as usize)
     }
 }
-fn date([month, day, weekday, ..]: [usize; 5], language: Language) -> String {
+pub fn date([month, day, weekday, ..]: [usize; 5], language: Language) -> String {
     let word = |list: &str, n: usize| list.split(' ').nth(n).unwrap_or_default().to_owned();
     match language {
         Language::Turkish => format!(
@@ -85,6 +85,15 @@ fn date([month, day, weekday, ..]: [usize; 5], language: Language) -> String {
         ),
         _ => i18n::format_date(None, month, day),
     }
+}
+/// How many monitors there are to choose from.
+#[cfg(windows)]
+fn monitor_count() -> usize {
+    wallpaper::monitors().len()
+}
+#[cfg(all(not(windows), feature = "lab"))]
+fn monitor_count() -> usize {
+    2
 }
 /// The line at this moment, and the one after it. Between two lines the first is empty.
 fn lines_at(lines: &[SungLine], ms: u64) -> (&str, &str) {
@@ -263,6 +272,59 @@ impl Desk {
         });
         true
     }
+    /// What the live wallpaper shows, and where.
+    #[cfg(any(windows, feature = "lab"))]
+    fn wallpaper_options(&mut self, ui: &mut Ui) {
+        let choose = |d: &Desk, ui: &mut Ui, key: &'static str, label: &str, about: &str, words: &[&str], now: usize| {
+            let size = library::choice_width(ui, words);
+            let b = d.setting_about(ui, label, about, size)?;
+            let mut at = now;
+            ui.in_rect(key, b, |ui| ui.add(Segmented::new(&mut at, words).width(b.width()))).changed().then_some(at)
+        };
+        let mut changed = false;
+        let looks = [said("Cover + lyrics", "Kapak + sözler"), said("Cover", "Kapak"), said("Lyrics", "Sözler"), said("Vinyl", "Plak"), said("Light", "Işık")];
+        let about = said(
+            "What it shows. Vinyl turns the cover on a record. Light is only the moving light. A song without lyrics shows its cover instead.",
+            "Ne göstereceği. Plak, kapağı dönen bir plağın üstüne koyar. Işık, yalnızca hareketli ışıktır. Sözü olmayan şarkılarda onun yerine kapak görünür.",
+        );
+        let now = WallpaperLook::ALL.iter().position(|l| *l == self.extra.wallpaper_look).unwrap_or(0);
+        if let Some(n) = choose(self, ui, "wallpaper-look", said("Wallpaper style", "Duvar kağıdı tarzı"), about, &looks, now) {
+            self.extra.wallpaper_look = WallpaperLook::ALL[n];
+            changed = true
+        }
+        let steps = [said("Off", "Kapalı"), said("Subtle", "Hafif"), said("Strong", "Güçlü")];
+        let about = said(
+            "The cover and the light move with the bass while music plays on this computer.",
+            "Müzik bu bilgisayarda çalarken kapak ve ışık basla birlikte hareket eder.",
+        );
+        if let Some(n) = choose(self, ui, "wallpaper-beat", said("Wallpaper moves with the beat", "Duvar kağıdı ritimle hareket etsin"), about, &steps, self.extra.wallpaper_beat.min(2) as usize) {
+            self.extra.wallpaper_beat = n as u8;
+            changed = true
+        }
+        let about = said("Shows the time and the date at the top right.", "Saati ve tarihi sağ üstte gösterir.");
+        if self.switch_about(ui, said("Clock on the wallpaper", "Duvar kağıdında saat ve tarih"), about, self.extra.wallpaper_clock) {
+            self.extra.wallpaper_clock ^= true;
+            changed = true
+        }
+        let count = monitor_count().min(6);
+        if count > 1 {
+            let names: Vec<String> = (0..=count).map(|n| if n == 0 { said("All", "Tümü").to_owned() } else { n.to_string() }).collect();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            let about = said(
+                "Where it is shown. 1 is your main monitor, the others follow from left to right. A monitor without it keeps your own wallpaper.",
+                "Nerede görüneceği. 1 ana monitörün, diğerleri soldan sağa sıralanır. Seçilmeyen monitörde kendi duvar kağıdın kalır.",
+            );
+            let now = self.extra.wallpaper_monitor.map_or(0, usize::from);
+            let now = if now > count { 1 } else { now };
+            if let Some(n) = choose(self, ui, "wallpaper-monitor", said("Wallpaper monitor", "Duvar kağıdı monitörü"), about, &names, now) {
+                self.extra.wallpaper_monitor = (n > 0).then_some(n as u8);
+                changed = true
+            }
+        }
+        if changed {
+            self.save()
+        }
+    }
     pub fn ambient_options(&mut self, ui: &mut Ui) {
         let searching = !self.v.settings_query.trim().is_empty();
         if !searching {
@@ -338,6 +400,7 @@ impl Desk {
                         self.save()
                     }
                 }
+                self.wallpaper_options(ui)
             }
         }
     }

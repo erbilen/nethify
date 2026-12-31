@@ -1,7 +1,13 @@
 //! The song as the wallpaper of the desktop: the cover, the lyrics next to it, and light in the colors
 //! of the cover that wanders behind them. It is a window of its own below the icons, drawn by the
 //! graphics card. The wallpaper of the listener is never changed and is back when this is gone.
-use super::{ambient, aura, cover_cache, media, model::item_title, verse::SungLine, Desk};
+use super::{
+    ambient, aura, cover_cache, i18n, media,
+    model::{item_title, WallpaperLook},
+    shell::Beat,
+    verse::SungLine,
+    Desk,
+};
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -46,6 +52,13 @@ struct Scene {
     still: bool,
     /// Pictures in a second, or 0 for as many as there can be.
     fps: u64,
+    look: WallpaperLook,
+    /// How far it moves with the bass, and where that is heard. `None` if it plays elsewhere.
+    beat: f32,
+    sound: Option<Arc<nethify_player::EqShared>>,
+    /// The time and the date.
+    clock: Option<[String; 2]>,
+    monitor: Option<u8>,
     /// Since when nothing plays. Between two songs that is short.
     gone: Option<Instant>,
 }
@@ -93,6 +106,11 @@ pub fn sync(d: &Desk, lines: Arc<Vec<SungLine>>) {
         lines,
         still: d.extra.reduce,
         fps: if d.extra.eco { 30 } else { ambient::rate(d.extra.wallpaper_fps) as u64 },
+        look: d.extra.wallpaper_look,
+        beat: d.extra.wallpaper_beat.min(2) as f32,
+        sound: (d.extra.wallpaper_beat > 0 && !d.extra.reduce && d.remote_target().is_none()).then(|| d.player.shared_equalizer()),
+        clock: d.extra.wallpaper_clock.then(time),
+        monitor: d.extra.wallpaper_monitor,
         gone: None,
     });
     if !RUNS.swap(true, Ordering::AcqRel) {
@@ -108,6 +126,11 @@ pub fn sync(d: &Desk, lines: Arc<Vec<SungLine>>) {
             RUNS.store(false, Ordering::Release)
         }
     }
+}
+/// The time and the date as the listener reads them.
+fn time() -> [String; 2] {
+    let now = ambient::local_time();
+    [format!("{:02}:{:02}", now[3], now[4]), ambient::date(now, i18n::current())]
 }
 /// Takes it away, and waits a moment until the desktop is as before.
 pub fn stop() {
@@ -166,12 +189,19 @@ unsafe extern "system" fn monitor(_: HMONITOR, _: HDC, area: *mut RECT, to: LPAR
     unsafe { (*(to.0 as *mut Vec<RECT>)).push(*area) }
     true.into()
 }
-unsafe fn monitors() -> Vec<RECT> {
-    let mut all = Vec::new();
+/// All monitors: the main one, which begins at zero, and then from left to right.
+pub fn monitors() -> Vec<RECT> {
+    let mut all: Vec<RECT> = Vec::new();
     unsafe {
         let _ = EnumDisplayMonitors(None, None, Some(monitor), LPARAM(&mut all as *mut _ as isize));
     }
+    all.sort_by_key(|a| ((a.left, a.top) != (0, 0), a.left, a.top));
     all
+}
+/// The ones that show it. If the chosen one is not connected, the main one does.
+fn chosen(all: Vec<RECT>, only: Option<u8>) -> Vec<RECT> {
+    let Some(n) = only else { return all };
+    all.get((n as usize).wrapping_sub(1)).or(all.first()).copied().into_iter().collect()
 }
 /// Whether a window hides all of the monitor.
 unsafe fn covered(area: &RECT) -> bool {
@@ -238,6 +268,8 @@ struct Shot<'a> {
     /// Seconds for the light, and since the last picture.
     light: f32,
     dt: f32,
+    /// How hard the bass hits, from 0 to 1, or 2 if it may move a lot.
+    push: f32,
 }
 /// Draws into anything Direct2D draws into.
 struct Paint {
@@ -249,6 +281,7 @@ struct Paint {
     rows: Vec<Option<Row>>,
     /// The lyrics the rows were made of.
     of: Option<Arc<Vec<SungLine>>>,
+    look: WallpaperLook,
     scroll: Option<f32>,
     /// From 0 to 1: the cover makes room for the lyrics.
     beside: Option<f32>,
@@ -258,7 +291,7 @@ struct Paint {
 }
 impl Paint {
     fn new(to: ID2D1RenderTarget, write: IDWriteFactory, w: f32, h: f32) -> Self {
-        Self { to, write, w, h, covers: Vec::new(), rows: Vec::new(), of: None, scroll: None, beside: None, grain: None, glow: None }
+        Self { to, write, w, h, covers: Vec::new(), rows: Vec::new(), of: None, look: WallpaperLook::Both, scroll: None, beside: None, grain: None, glow: None }
     }
     unsafe fn picture(&self, pixels: &[u8], w: u32, h: u32) -> windows::core::Result<ID2D1Bitmap> {
         let format = D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED };
@@ -313,6 +346,34 @@ impl Paint {
         }
         Ok(())
     }
+    /// A record with the cover in its middle. `turn` is in radians.
+    unsafe fn record(&mut self, shot: &Shot, x: f32, y: f32, side: f32, turn: f32) -> windows::core::Result<()> {
+        let round = |r: f32| D2D1_ELLIPSE { point: Vector2 { X: x, Y: y }, radiusX: r, radiusY: r };
+        unsafe {
+            let brush = self.to.CreateSolidColorBrush(&f(0.045, 0.042, 0.047, 1.), None)?;
+            self.to.FillEllipse(&round(side * 0.5), &brush);
+            brush.SetColor(&f(1., 1., 1., 0.055));
+            for n in 0..16 {
+                self.to.DrawEllipse(&round(side * (0.255 + 0.0148 * n as f32)), &brush, side * 0.0022, None)
+            }
+            brush.SetColor(&f(1., 1., 1., 0.16));
+            self.to.DrawEllipse(&round(side * 0.498), &brush, side * 0.003, None);
+            let (sin, cos) = turn.sin_cos();
+            self.to.SetTransform(&Matrix3x2 { M11: cos, M12: sin, M21: -sin, M22: cos, M31: x - x * cos + y * sin, M32: y - x * sin - y * cos });
+            let label = side * 0.46;
+            let at = area(x - label * 0.5, y - label * 0.5, label, label);
+            let drawn = match shot.old.filter(|_| shot.fade < 1.) {
+                Some(old) => self.cover(old, at, label * 0.5, 1.),
+                None => Ok(()),
+            }
+            .and_then(|_| self.cover(shot.art, at, label * 0.5, shot.fade));
+            self.to.SetTransform(&Matrix3x2 { M11: 1., M12: 0., M21: 0., M22: 1., M31: 0., M32: 0. });
+            drawn?;
+            brush.SetColor(&f(0.045, 0.042, 0.047, 1.));
+            self.to.FillEllipse(&round(side * 0.014), &brush)
+        }
+        Ok(())
+    }
     unsafe fn draw(&mut self, shot: &Shot) -> windows::core::Result<()> {
         unsafe {
             self.to.BeginDraw();
@@ -329,12 +390,14 @@ impl Paint {
         let ease = |now: f32, to: f32, speed: f32| if still { to } else { now + (to - now) * (1. - (-shot.dt * speed).exp()) };
         let colors: [[f32; 3]; 2] = std::array::from_fn(|n| {
             let old = shot.old.map_or(shot.art.colors[n], |o| o.colors[n]);
-            std::array::from_fn(|c| old[c] + (shot.art.colors[n][c] - old[c]) * shot.fade)
+            std::array::from_fn(|c| ((old[c] + (shot.art.colors[n][c] - old[c]) * shot.fade) * (1. + 0.2 * shot.push)).min(1.))
         });
         unsafe {
             // The lyrics.
-            if !self.of.as_ref().is_some_and(|of| Arc::ptr_eq(of, &s.lines)) {
-                let same = self.of.as_ref().is_some_and(|of| **of == *s.lines);
+            let alone = s.look == WallpaperLook::Lyrics;
+            if self.look != s.look || !self.of.as_ref().is_some_and(|of| Arc::ptr_eq(of, &s.lines)) {
+                let same = self.look == s.look && self.of.as_ref().is_some_and(|of| **of == *s.lines);
+                self.look = s.look;
                 self.of = Some(s.lines.clone());
                 if !same {
                     let mut top = 0.;
@@ -344,7 +407,7 @@ impl Paint {
                             self.rows.push(None);
                             continue;
                         }
-                        let layout = self.layout(&l.words, 44. * k, true, w * 0.40, false, false)?;
+                        let layout = self.layout(&l.words, if alone { 56. } else { 44. } * k, true, w * if alone { 0.76 } else { 0.40 }, false, alone)?;
                         let high = Self::high(&layout);
                         self.rows.push(Some(Row { layout, top, high }));
                         top += high + 26. * k
@@ -352,15 +415,18 @@ impl Paint {
                     self.scroll = None
                 }
             }
-            let sings = self.rows.iter().any(Option::is_some);
-            let beside = ease(self.beside.unwrap_or(sings as u8 as f32), sings as u8 as f32, 4.);
+            let sings = self.rows.iter().any(Option::is_some) && matches!(s.look, WallpaperLook::Both | WallpaperLook::Lyrics);
+            // Without lyrics there would be nothing at all.
+            let alone = alone && sings;
+            let room = if sings && !alone { 1. } else { 0. };
+            let beside = ease(self.beside.unwrap_or(room), room, 4.);
             self.beside = Some(beside);
             // The cover, with its light around it.
             let side = 440. * k;
             let (x, y) = (w * (0.5 - 0.21 * beside), h * 0.5 - 62. * k);
             // It is as smooth in small, and looks the same with every graphics card.
             let (across, down) = ((LIGHT as f32 * w / h).round().clamp(32., 640.) as u32, LIGHT);
-            let pixels = aura::picture(across as usize, down as usize, shot.light, colors, ([x / w, y / h], side / h));
+            let pixels = aura::picture(across as usize, down as usize, shot.light, colors, ([x / w, y / h], side * (1. + 0.12 * shot.push) / h));
             if self.glow.is_none() {
                 self.glow = Some(self.picture(&pixels, across, down)?)
             }
@@ -368,21 +434,45 @@ impl Paint {
                 glow.CopyFromMemory(None, pixels.as_ptr().cast(), across * 4)?;
                 self.to.DrawBitmap(glow, Some(&area(0., 0., w, h)), 1., D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None)
             }
-            let at = area(x - side * 0.5, y - side * 0.5, side, side);
-            if let Some(old) = shot.old.filter(|_| shot.fade < 1.) {
-                self.cover(old, at, 26. * k, 1.)?
+            let covered = !alone && s.look != WallpaperLook::Light;
+            let big = 1. + 0.022 * shot.push;
+            if s.look == WallpaperLook::Vinyl {
+                // Half a turn in six seconds.
+                self.record(shot, x, y - 20. * k, side * 1.12 * big, (shot.light * 0.52) % std::f32::consts::TAU)?
+            } else if covered {
+                let (side, corner) = (side * big, 26. * k * big);
+                let at = area(x - side * 0.5, y - side * 0.5, side, side);
+                if let Some(old) = shot.old.filter(|_| shot.fade < 1.) {
+                    self.cover(old, at, corner, 1.)?
+                }
+                self.cover(shot.art, at, corner, shot.fade)?
             }
-            self.cover(shot.art, at, 26. * k, shot.fade)?;
             let white = self.to.CreateSolidColorBrush(&f(1., 1., 1., 1.), None)?;
             let wide = 640. * k;
             let mut below = y + side * 0.5 + 30. * k;
-            for (words, size, bold, opacity) in [(&s.title, 38., true, 1.), (&s.artist, 25., false, 0.72)] {
+            for (words, size, bold, opacity) in [(&s.title, 38., true, 1.), (&s.artist, 25., false, 0.72)].into_iter().filter(|_| covered) {
                 let l = self.layout(words, size * k, bold, wide, true, true)?;
                 white.SetOpacity(opacity);
                 self.to.DrawTextLayout(Vector2 { X: x - wide * 0.5, Y: below }, &l, &white, D2D1_DRAW_TEXT_OPTIONS_NONE);
                 below += Self::high(&l) + 4. * k
             }
+            if let Some([time, date]) = &s.clock {
+                let wide = 700. * k;
+                let mut top = 34. * k;
+                for (words, size, opacity) in [(time, 88., 0.95), (date, 25., 0.75)] {
+                    let l = self.layout(words, size * k, false, wide, true, false)?;
+                    if size > 50. {
+                        l.SetFontWeight(DWRITE_FONT_WEIGHT_LIGHT, DWRITE_TEXT_RANGE { startPosition: 0, length: words.encode_utf16().count() as u32 })?
+                    }
+                    l.SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT)?;
+                    l.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING)?;
+                    white.SetOpacity(opacity);
+                    self.to.DrawTextLayout(Vector2 { X: w - 48. * k - wide, Y: top }, &l, &white, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                    top += Self::high(&l)
+                }
+            }
             if sings {
+                let shown = if alone { 1. } else { ((beside - 0.5) * 2.).clamp(0., 1.) };
                 let ms = s.now();
                 let begun = s.lines.partition_point(|l| l.from <= ms);
                 let now = (0..begun).rev().find(|n| self.rows.get(*n).is_some_and(Option::is_some));
@@ -398,8 +488,8 @@ impl Paint {
                         continue;
                     }
                     let sung = now == Some(n);
-                    white.SetOpacity(if sung { 1. } else { 0.42 * near.min(1.) } * ((beside - 0.5) * 2.).clamp(0., 1.));
-                    self.to.DrawTextLayout(Vector2 { X: w * 0.54, Y: h * 0.5 + r.top - scroll }, &r.layout, &white, D2D1_DRAW_TEXT_OPTIONS_NONE)
+                    white.SetOpacity(if sung { 1. } else { 0.42 * near.min(1.) } * shown);
+                    self.to.DrawTextLayout(Vector2 { X: w * if alone { 0.12 } else { 0.54 }, Y: h * 0.5 + r.top - scroll }, &r.layout, &white, D2D1_DRAW_TEXT_OPTIONS_NONE)
                 }
             }
             if self.grain.is_none() {
@@ -574,17 +664,28 @@ unsafe fn run() -> windows::core::Result<()> {
         let mut art = art_of(0, None);
         let mut old: Option<Art> = None;
         let mut light = 0.;
+        let (mut beat, mut heard, mut push) = (Beat::default(), None::<Instant>, 0f32);
+        let begun = Instant::now();
+        let mut only = None;
         let mut pace = Pace::new();
         let mut last = Instant::now();
         loop {
             let Some(s) = scene().clone() else { break };
+            if only != s.monitor {
+                only = s.monitor;
+                looked = None
+            }
             // The shell may have begun anew, and monitors come and go.
             if looked.is_none_or(|at| at.elapsed() > Duration::from_secs(3)) {
                 looked = Some(Instant::now());
-                let now = monitors();
+                let now = chosen(monitors(), s.monitor);
                 let same = !screens.is_empty() && screens.iter().map(|s| s.area).eq(now.iter().copied()) && screens.iter().all(|s| IsWindow(Some(s.hwnd)).as_bool());
                 if !same {
                     screens.clear();
+                    // A monitor that has it no more shows the listener's own again.
+                    if let Some(p) = place {
+                        let _ = RedrawWindow(Some(p.parent), None, None, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+                    }
                     place = desktop();
                     if let Some(place) = place {
                         screens = now.into_iter().filter_map(|a| Screen::new(&d2, &write, place, a).ok()).collect()
@@ -610,6 +711,14 @@ unsafe fn run() -> windows::core::Result<()> {
             if s.playing && !s.still {
                 light += dt
             }
+            // As often as the light around the app, and smooth in between.
+            let hears = s.sound.as_ref().filter(|_| s.playing);
+            if let Some(sound) = hears.filter(|_| heard.is_none_or(|at| (now - at).as_millis() >= 30)) {
+                heard = Some(now);
+                beat.listen(sound, (now - begun).as_secs_f64())
+            }
+            let target = if hears.is_some() { beat.push } else { 0. };
+            push += (target - push) * (1. - (-dt * if target > push { 26. } else { 7. }).exp());
             let fade = if s.still { 1. } else { ((now - art.since).as_secs_f32() / 0.9).min(1.) };
             let fade = fade * fade * (3. - 2. * fade);
             let moves = s.playing && !s.still || fade < 1.;
@@ -621,7 +730,7 @@ unsafe fn run() -> windows::core::Result<()> {
                 seen = true;
                 let first = screen.drawn.is_none();
                 let gone = screen.drawn.map_or(0., |at| (now - at).as_secs_f32());
-                let shot = Shot { scene: &s, art: &art, old: old.as_ref(), fade, light, dt: gone };
+                let shot = Shot { scene: &s, art: &art, old: old.as_ref(), fade, light, dt: gone, push: push * s.beat };
                 if screen.paint.as_mut().is_none_or(|p| p.draw(&shot).is_err()) {
                     // The graphics card was changed or reset.
                     looked = None;
@@ -672,8 +781,23 @@ mod tests {
             lines: Arc::new(lines),
             still: true,
             fps: 60,
+            look: WallpaperLook::Both,
+            beat: 0.,
+            sound: None,
+            clock: None,
+            monitor: None,
             gone: None,
         }
+    }
+    #[test]
+    fn one_monitor_or_all_of_them() {
+        let at = |left| RECT { left, top: 0, right: left + 100, bottom: 100 };
+        let all = vec![at(0), at(-100), at(100)];
+        assert_eq!(chosen(all.clone(), None), all);
+        assert_eq!(chosen(all.clone(), Some(2)), [at(-100)]);
+        assert_eq!(chosen(all.clone(), Some(9)), [at(0)], "the chosen one is unplugged");
+        assert_eq!(chosen(all, Some(0)), [at(0)]);
+        assert!(chosen(vec![], Some(1)).is_empty());
     }
     #[test]
     fn it_keeps_sixty_pictures_a_second() {
@@ -719,7 +843,7 @@ mod tests {
                 let mut screen = Screen::new(&d2, &write, Place { parent, under }, all).unwrap();
                 let (scene, art) = (song(vec![SungLine { from: 0, until: 20_000, words: "a".into() }]), art_of(0, None));
                 step(line!());
-                screen.paint.as_mut().unwrap().draw(&Shot { scene: &scene, art: &art, old: None, fade: 1., light: 0., dt: 0. }).unwrap();
+                screen.paint.as_mut().unwrap().draw(&Shot { scene: &scene, art: &art, old: None, fade: 1., light: 0., dt: 0., push: 0. }).unwrap();
                 step(line!());
                 if under.is_some() {
                     assert_eq!(GetWindow(icons, GW_HWNDNEXT).unwrap(), screen.hwnd, "right below the icons");
@@ -760,11 +884,24 @@ mod tests {
             let target = d2.CreateDCRenderTarget(&properties()).unwrap();
             let all = RECT { left: 0, top: 0, right: W, bottom: H };
             let mut shots = Vec::new();
-            for (n, (lines, light)) in [(lines.clone(), 3.), (lines, 9.), (vec![], 3.)].into_iter().enumerate() {
+            use WallpaperLook::*;
+            let all_kinds = [
+                (lines.clone(), 3., Both, 0., false),
+                (lines.clone(), 9., Both, 0., false),
+                (vec![], 3., Both, 0., false),
+                (lines.clone(), 3., Both, 2., true),
+                (lines.clone(), 3., Cover, 0., false),
+                (lines.clone(), 3., Lyrics, 0., false),
+                (lines.clone(), 3., Vinyl, 0., true),
+                (lines, 3., Light, 0., false),
+                (vec![], 3., Lyrics, 0., false),
+            ];
+            for (n, (lines, light, look, push, clock)) in all_kinds.into_iter().enumerate() {
                 target.BindDC(dc, &all).unwrap();
                 let mut paint = Paint::new(target.cast().unwrap(), write.clone(), W as f32, H as f32);
-                let scene = song(lines);
-                paint.draw(&Shot { scene: &scene, art: &art, old: None, fade: 1., light, dt: 0.03 }).unwrap();
+                let clock = clock.then(|| ["21:47".to_owned(), "31 Aralık Perşembe".to_owned()]);
+                let scene = Scene { look, clock, ..song(lines) };
+                paint.draw(&Shot { scene: &scene, art: &art, old: None, fade: 1., light, dt: 0.03, push }).unwrap();
                 let _ = GdiFlush();
                 let data = std::slice::from_raw_parts(bits as *const u8, (W * H * 4) as usize).to_vec();
                 if let Some(dir) = std::env::var_os("NETHIFY_WALLPAPER") {
@@ -781,6 +918,17 @@ mod tests {
             assert!(white(&shots[0], W * 54 / 100, W) > 200, "the line that is sung");
             assert_eq!(white(&shots[2], W * 80 / 100, W), 0, "nothing is beside the cover without lyrics");
             assert!(shots[0] != shots[1], "the light moves");
+            // The time stands alone in the upper right corner.
+            let corner = |d: &[u8]| d.chunks_exact(4).take((W * H / 6) as usize).enumerate().filter(|(i, p)| *i as i32 % W > W * 3 / 4 && p[..3].iter().all(|c| *c > 200)).count();
+            assert!(corner(&shots[3]) > 100 && corner(&shots[6]) > 100, "the clock");
+            assert_eq!(corner(&shots[0]), 0, "only for who wants it");
+            assert_eq!(shots[2], shots[4], "the cover alone is as a song without lyrics");
+            assert_eq!(shots[2], shots[8], "and so are lyrics that are not there");
+            assert!(white(&shots[5], W * 30 / 100, W * 70 / 100) > 200, "lyrics in the middle");
+            assert_eq!(white(&shots[7], 0, W), 0, "only light");
+            // Left of its middle the record is black.
+            let at = ((H / 2 - 55) * W + W / 2 - 120) as usize * 4;
+            assert!(shots[6][at..at + 3].iter().all(|c| *c < 60), "{:?}", &shots[6][at..at + 3]);
             SelectObject(dc, before);
             let _ = DeleteDC(dc);
             let _ = DeleteObject(bitmap.into());

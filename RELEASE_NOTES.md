@@ -2,10 +2,14 @@
 
 ## What’s new
 
-- **Frame rate of the live wallpaper:** Choose 60, 90 (recommended), 120 or unlimited, whatever suits your computer. Eco mode always uses 30.
-- **License in the settings:** It now says which part of Nethify is under which license, and names the project that the audio decoding is from.
+- **Styles for the live wallpaper:** Cover and lyrics, only the cover, only the lyrics, a turning record, or only light.
+- **Moves with the beat:** The cover and the light of the wallpaper can follow the bass, a little or a lot.
+- **Clock and monitor:** Show the time and the date on the wallpaper, and choose whether all monitors have it or only one.
+- **New app icon:** Liquid glass, made of the same glass as the app.
 
 ## Yenilikler
 
-- **Canlı duvar kağıdının kare hızı:** Bilgisayarına göre 60, 90 (önerilir), 120 ya da sınırsız seç. Eko modda hep 30 kullanılır.
-- **Ayarlardaki lisans:** Artık Nethify’ın hangi bölümünün hangi lisansla sunulduğunu ve ses çözme bölümünün hangi projeden geldiğini söylüyor.
+- **Canlı duvar kağıdına tarzlar:** Kapak ve sözler, yalnızca kapak, yalnızca sözler, dönen plak ya da sade ışık.
+- **Ritimle hareket:** Duvar kağıdının kapağı ve ışığı basa hafif ya da güçlü eşlik edebilir.
+- **Saat ve monitör:** Duvar kağıdında saati ve tarihi göster, tüm monitörlerde mi yoksa birinde mi duracağını seç.
+- **Yeni uygulama simgesi:** Uygulamadaki camla aynı camdan yapılmış Sıvı cam.

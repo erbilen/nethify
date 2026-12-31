@@ -18,6 +18,8 @@ pub enum AppIcon {
     Midnight,
     /// White on purple.
     Classic,
+    /// The mark in white on the glass of the app, from `scripts/glass-icon.py`.
+    Liquid,
 }
 
 /// One from a later version must not cost the listener all the other settings.
@@ -30,13 +32,14 @@ pub fn known<'de, D: serde::Deserializer<'de>>(from: D) -> Result<AppIcon, D::Er
 pub const TO_CHOOSE: bool = !cfg!(target_os = "macos");
 
 impl AppIcon {
-    pub const ALL: [(Self, &'static str); 6] = [
+    pub const ALL: [(Self, &'static str); 7] = [
         (Self::Glass, "Nethify"),
         (Self::Dark, "Dark"),
         (Self::Graphite, "Graphite"),
         (Self::Silver, "Silver"),
         (Self::Midnight, "Midnight"),
         (Self::Classic, "Classic"),
+        (Self::Liquid, "Liquid glass"),
     ];
 
     /// A file with pictures of 16 to 256 pixels, from `scripts/app-icons.py`.
@@ -48,6 +51,7 @@ impl AppIcon {
             Self::Graphite => include_bytes!("../../../assets/icons/graphite.ico"),
             Self::Midnight => include_bytes!("../../../assets/icons/midnight.ico"),
             Self::Classic => include_bytes!("../../../assets/icons/classic.ico"),
+            Self::Liquid => include_bytes!("../../../assets/icons/liquid.ico"),
         }
     }
     /// 512 pixels.
@@ -60,6 +64,7 @@ impl AppIcon {
             Self::Graphite => include_bytes!("../../../assets/icons/graphite.png"),
             Self::Midnight => include_bytes!("../../../assets/icons/midnight.png"),
             Self::Classic => include_bytes!("../../../assets/icons/classic.png"),
+            Self::Liquid => include_bytes!("../../../assets/icons/liquid.png"),
         }
     }
     /// The pictures in its file, the smallest first, with their sizes.
@@ -219,9 +224,9 @@ impl Desk {
         let hint = if is_enclosed() { tr("The menu of apps keeps its icon, since this package can’t change it.") } else { "" };
         let hint = ui.layout_text(hint, &TextStyle::new(13.).wrap(w - 30.));
         let head = if is_enclosed() { hint.size.y + 48. } else { 44. };
-        let columns = if w < 560. { 3 } else { 6 };
+        let columns = if w < 660. { 4 } else { 7 };
         let line = TILE + 38.;
-        let a = row(ui, head + line * (6 / columns) as f32 + 8.);
+        let a = row(ui, head + line * AppIcon::ALL.len().div_ceil(columns) as f32 + 8.);
         ui.painter().fill(a, 13., Color::white(0.044));
         text(ui, sub(a, 15., 12., w - 30., 22.), tr("App icon"), 15., Weight::Medium, WHITE);
         ui.painter().text(vec2(a.left() + 15., a.top() + 36.), &hint, muted_color());
@@ -235,7 +240,8 @@ impl Desk {
         // The first picture stands below the title.
         let left = (19. - (cell - TILE) * 0.5).min(8.);
         for (n, (icon, name)) in AppIcon::ALL.into_iter().enumerate() {
-            let (name, on) = (tr(name), self.extra.icon == icon);
+            let name = if icon == AppIcon::Liquid { said(name, "Sıvı cam") } else { tr(name) };
+            let on = self.extra.icon == icon;
             let b = sub(a, left + (n % columns) as f32 * cell, head + (n / columns) as f32 * line, cell, line - 6.);
             let (r, h) = hit_line(ui, ("app-icon", n), b, name);
             if let Some(node) = ui.ctx.access_edit(r.id) {
@@ -271,7 +277,9 @@ mod tests {
             for (wanted, got) in [(16, 16), (18, 20), (36, 40), (64, 64), (300, 256)] {
                 let p = icon.picture(wanted);
                 assert_eq!((p.width, p.height, p.rgba.len()), (got, got, (got * got * 4) as usize), "{name}");
-                assert!(p.rgba[3] < 30 && p.rgba[((got / 2 * got + got / 2) * 4 + 3) as usize] == 255, "{name} has round corners");
+                // Glass lets a little through.
+                let full = if icon == AppIcon::Liquid { 190 } else { 255 };
+                assert!(p.rgba[3] < 30 && p.rgba[((got / 2 * got + got / 2) * 4 + 3) as usize] >= full, "{name} has round corners");
             }
         }
     }

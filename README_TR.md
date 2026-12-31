@@ -12,7 +12,7 @@
 
 ## Canlı duvar kağıdı
 
-Çalan şarkının kapağı ve sözleri, masaüstü simgelerinin arkasında saniyede 60, 90, 120 ya da sınırsız kareyle akar. **Temalar → Görünüm → Canlı duvar kağıdı** ile aç.
+Çalan şarkının kapağı ve sözleri, masaüstü simgelerinin arkasında saniyede 60, 90, 120 ya da sınırsız kareyle akar. Kapak, sözler, dönen plak ya da sade ışık olarak görünür, istersen ritimle hareket eder, saati gösterir ve seçtiğin monitörde durur. **Temalar → Görünüm → Canlı duvar kağıdı** ile aç.
 
 <img src="docs/screenshots/tr/duvar-kagidi.webp" width="100%" alt="Akila’nın kapağı ve sözleriyle canlı duvar kağıdı">
 
@@ -59,7 +59,7 @@ Sözler söylendikçe kelime kelime dolar. Panel için <kbd>L</kbd>, tam ekran i
 - Ortam ekranı: bilgisayar boştayken saati, kapağı ve sözleri tam ekran gösterir.
 - Dynamic Island: şarkı değişince ekranın üstünde açılan küçük kart. Beş tarzı var, istersen yanına piksel kedi veya köpek gelir.
 - Ambilight: pencerenin kenarları kapağın renkleriyle parlar.
-- Mini oynatıcı, altı uygulama simgesi ve başka pencerelerde de çalışan kısayollar.
+- Mini oynatıcı, yedi uygulama simgesi ve başka pencerelerde de çalışan kısayollar.
 
 **Dahası**
 - Spotify Connect (beta) ile çalmayı cihazların arasında taşı.

@@ -976,6 +976,17 @@ pub struct Extras {
     pub wallpaper: bool,
     /// Its pictures in a second, see [`ambient::RATES`].
     pub wallpaper_fps: Option<u16>,
+    #[serde(default)]
+    pub wallpaper_look: WallpaperLook,
+    /// How far it moves with the bass: not at all, a little or a lot.
+    #[serde(default)]
+    pub wallpaper_beat: u8,
+    /// The time and the date on it.
+    #[serde(default)]
+    pub wallpaper_clock: bool,
+    /// The only monitor that has it, counted from 1 with the main one first. `None` is all of them.
+    #[serde(default)]
+    pub wallpaper_monitor: Option<u8>,
     /// What changes while a game runs, and how it was before the one that runs now.
     pub games: Vec<game::GameProfile>,
     pub game_before: Option<game::Before>,
@@ -998,6 +1009,21 @@ pub const ISLAND_SIZES: [u16; 4] = [100, 110, 125, 150];
 #[cfg(any(windows, feature = "lab"))]
 pub fn island_size_index(saved: Option<u16>) -> usize {
     ISLAND_SIZES.iter().position(|&size| Some(size) == saved).unwrap_or(0)
+}
+
+/// What the live wallpaper shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum WallpaperLook {
+    #[default]
+    Both,
+    Cover,
+    Lyrics,
+    Vinyl,
+    Light,
+}
+impl WallpaperLook {
+    #[cfg(any(windows, feature = "lab"))]
+    pub const ALL: [Self; 5] = [Self::Both, Self::Cover, Self::Lyrics, Self::Vinyl, Self::Light];
 }
 
 /// Shape, color and motion of the Dynamic Island.
@@ -1145,7 +1171,7 @@ pub struct View {
     /// Text filtering the settings rows.
     pub settings_query: String,
     /// The icons of the app in the settings, once they were shown.
-    pub app_icons: Option<[rust_glass::ImageId; 6]>,
+    pub app_icons: Option<[rust_glass::ImageId; 7]>,
     /// The button that the menu of sort orders and views grows from.
     pub library_sort: Rect,
     /// The list that played last, and since when which ones did. Spotify learns that later.

@@ -12,7 +12,7 @@
 
 ## Live wallpaper
 
-The cover and the lyrics of the song move behind your desktop icons at 60, 90, 120 or unlimited frames per second. Turn it on in **Themes → Appearance → Live wallpaper**.
+The cover and the lyrics of the song move behind your desktop icons at 60, 90, 120 or unlimited frames per second. Show the cover, the lyrics, a turning record or only light, let it move with the beat, add a clock and pick the monitor. Turn it on in **Themes → Appearance → Live wallpaper**.
 
 <img src="docs/screenshots/duvar-kagidi.webp" width="100%" alt="Live wallpaper with the cover and lyrics of Diseasë">
 
@@ -59,7 +59,7 @@ Three looks: **Spotify**, **Liquid Glass** and **Apple Music**. Add one of 15 co
 - Ambient screen: the clock, the cover and the lyrics when the computer is idle.
 - Dynamic Island: a small card at the top of the screen when the song changes, in five styles, with a pixel cat or dog if you like.
 - Ambilight: the edges of the window glow in the colors of the cover.
-- Mini player, six app icons and shortcuts that work in other windows.
+- Mini player, seven app icons and shortcuts that work in other windows.
 
 **More**
 - Spotify Connect (beta), to move playback between your devices.

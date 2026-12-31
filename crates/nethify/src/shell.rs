@@ -1467,10 +1467,10 @@ pub struct Beat {
     usual: f32,
     at: f64,
     /// From 0 to 1.
-    push: f32,
+    pub push: f32,
 }
 impl Beat {
-    fn listen(&mut self, eq: &nethify_player::EqShared, time: f64) {
+    pub fn listen(&mut self, eq: &nethify_player::EqShared, time: f64) {
         self.spectrum.get_or_insert_with(Default::default).read(eq, &[35., 140.], &mut self.level);
         let passed = (time - self.at).clamp(0., 1.) as f32;
         self.at = time;

@@ -501,6 +501,10 @@ impl Player {
     pub fn equalizer(&self) -> &EqShared {
         &self.eq
     }
+    /// The same for another thread that listens along.
+    pub fn shared_equalizer(&self) -> Arc<EqShared> {
+        self.eq.clone()
+    }
 
     pub fn toggle_shuffle(&self) {
         self.send(PlayerCommand::ToggleShuffle);
