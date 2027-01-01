@@ -442,6 +442,9 @@ impl Desk {
             if place(ui, b, round, Icon::Gear, "Settings", on) {
                 self.visit(Route::Settings)
             }
+            if self.fresh_in_settings() {
+                fresh::dot(ui, vec2(b.right() - 16., b.center().y))
+            }
         } else {
             let places = [1, 2, 3, 4].map(|n| self.places()[n].clone());
             let at = sidebar_index(&self.route);
@@ -846,6 +849,9 @@ impl Desk {
         if a.height() >= TALL {
             if line(ui, a.height() - 46., Icon::Gear, "Settings", self.route == Route::Settings) {
                 self.visit(Route::Settings)
+            }
+            if self.fresh_in_settings() {
+                fresh::dot(ui, vec2(a.center().x + 11., a.bottom() - 38.))
             }
             bottom -= 50.
         }
@@ -2545,7 +2551,8 @@ pub fn setting_row(ui: &mut Ui, label: &str, size: f32) -> Rect {
 pub fn setting_row_about(ui: &mut Ui, label: &str, about: &str, size: f32) -> Rect {
     let w = ui.available_width();
     let info = if about.is_empty() { 0. } else { 28. };
-    let l = ui.layout_text(label, &TextStyle::new(15.).weight(Weight::Medium).wrap(w - size - 35. - info));
+    let fresh = fresh::room(ui, label);
+    let l = ui.layout_text(label, &TextStyle::new(15.).weight(Weight::Medium).wrap(w - size - 35. - info - fresh));
     let a = row(ui, (l.size.y + 24.).max(48.).round());
     let mut p = ui.painter();
     let theme = css::active();
@@ -2562,6 +2569,7 @@ pub fn setting_row_about(ui: &mut Ui, label: &str, about: &str, size: f32) -> Re
             tooltip(ui.ctx, r.id, at.shrink(4.), about)
         }
     }
+    fresh::mark(ui, label, vec2(a.left() + 15. + l.size.x + info, a.center().y));
     sub(a, w - size - 14., (a.height() * 0.5 - 17.).round(), size, 34.)
 }
 

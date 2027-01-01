@@ -989,6 +989,9 @@ pub struct Extras {
     /// The only monitor that has it, counted from 1 with the main one first. `None` is all of them.
     #[serde(default)]
     pub wallpaper_monitor: Option<u8>,
+    /// How far the dots to what is new were followed, see [`fresh`].
+    #[serde(default)]
+    pub followed: fresh::Followed,
     /// What changes while a game runs, and how it was before the one that runs now.
     pub games: Vec<game::GameProfile>,
     pub game_before: Option<game::Before>,
@@ -1191,6 +1194,8 @@ pub struct View {
     pub library_typing: bool,
     pub library_focus: bool,
     pub library_query: String,
+    /// The marks on what is new on the page that is open.
+    pub fresh: Option<fresh::Visit>,
     /// Text filtering the settings rows.
     pub settings_query: String,
     /// The icons of the app in the settings, once they were shown.

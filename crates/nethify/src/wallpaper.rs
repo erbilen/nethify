@@ -718,7 +718,7 @@ unsafe fn run() -> windows::core::Result<()> {
                 beat.listen(sound, (now - begun).as_secs_f64())
             }
             let target = if hears.is_some() { beat.push } else { 0. };
-            push += (target - push) * (1. - (-dt * if target > push { 26. } else { 7. }).exp());
+            push += (target - push) * (1. - (-dt * if target > push { 30. } else { 14. }).exp());
             let fade = if s.still { 1. } else { ((now - art.since).as_secs_f32() / 0.9).min(1.) };
             let fade = fade * fade * (3. - 2. * fade);
             let moves = s.playing && !s.still || fade < 1.;

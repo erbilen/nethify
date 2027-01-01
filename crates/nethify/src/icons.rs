@@ -229,6 +229,8 @@ impl Desk {
         let a = row(ui, head + line * AppIcon::ALL.len().div_ceil(columns) as f32 + 8.);
         ui.painter().fill(a, 13., Color::white(0.044));
         text(ui, sub(a, 15., 12., w - 30., 22.), tr("App icon"), 15., Weight::Medium, WHITE);
+        let end = a.left() + 15. + ui.ctx.measure(tr("App icon"), 15., Weight::Medium).x;
+        fresh::mark(ui, tr("App icon"), vec2(end, a.top() + 23.));
         ui.painter().text(vec2(a.left() + 15., a.top() + 36.), &hint, muted_color());
         let pictures = *self.v.app_icons.get_or_insert_with(|| {
             AppIcon::ALL.map(|(icon, _)| {

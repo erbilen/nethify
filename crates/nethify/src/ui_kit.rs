@@ -1379,7 +1379,9 @@ pub fn section_size() -> f32 {
 pub fn section_title(ui: &mut Ui, s: &str) {
     let a = row(ui, 32.);
     mark_heading(ui, a, s);
-    text(ui, a, s, section_size(), Weight::Bold, WHITE)
+    text(ui, a, s, section_size(), Weight::Bold, WHITE);
+    let end = a.left() + ui.ctx.measure(s, section_size(), Weight::Bold).x;
+    fresh::mark(ui, s, vec2(end, a.center().y))
 }
 
 /// A small choice in a line of choices. The chosen one is filled.
