@@ -10227,6 +10227,29 @@ async fn ambient_screen() {
     assert!(app.0.v.ambient.is_some());
 }
 
+/// The page for OBS gets the lyrics with nobody at the lyrics panel, also when they failed at first or
+/// when the window is minimized.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs NETHIFY_FIXTURE and a GPU"]
+async fn the_overlay_sings() {
+    let mut w = Walk::playing(NORMAL).await;
+    let key = Route::Lyrics(w.desk().audio.now_playing.as_ref().unwrap().uri.clone());
+    w.desk().extra.obs = true;
+    w.wait().await;
+    assert!(!w.desk().sung_lines().is_empty());
+    w.desk().pages.remove(&key);
+    w.desk().errors.insert(key.clone(), "none");
+    assert!(w.desk().sung_lines().is_empty());
+    tokio::time::sleep(Duration::from_millis(5200)).await;
+    w.desk().sync_tray();
+    for _ in 0..40 {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        w.desk().sync_tray();
+        w.desk().drop_pictures();
+    }
+    assert!(!w.desk().sung_lines().is_empty(), "asked for again while minimized");
+}
+
 /// The settings of the overlay, the ambient screen, the games, and the island with its animals.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore]

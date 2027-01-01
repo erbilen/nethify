@@ -32,12 +32,19 @@ struct Shown {
     at: Option<Instant>,
     playing: bool,
     speed: f32,
+    look: ObsLook,
     /// Counts the songs and their lyrics, so that the page asks only for what is new.
     song: u64,
     words: u64,
     lines: Arc<Vec<SungLine>>,
 }
 impl Shown {
+    /// The page in OBS stays open when Nethify starts again. Its counters go on from the clock, or the page
+    /// could take a new song for the one that it has already.
+    fn first() -> Self {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+        Self { song: now, words: now, ..Default::default() }
+    }
     fn now(&self) -> u64 {
         let gone = self.at.filter(|_| self.playing).map_or(0., |at| at.elapsed().as_secs_f64() * 1000. * self.speed as f64);
         let now = self.position + gone as u64;
@@ -53,6 +60,7 @@ impl Shown {
             "position": self.now(),
             "playing": self.playing,
             "speed": self.speed,
+            "look": self.look.class(),
             "song": self.song,
             "words": self.words,
         })
@@ -63,7 +71,7 @@ impl Shown {
 }
 static SHOWN: Mutex<Option<Shown>> = Mutex::new(None);
 fn shown<T>(f: impl FnOnce(&mut Shown) -> T) -> T {
-    f(SHOWN.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_default())
+    f(SHOWN.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Shown::first))
 }
 
 /// The server while it runs.
@@ -177,7 +185,9 @@ impl Desk {
         let a = &self.audio;
         let song = a.now_playing.as_ref().filter(|_| a.playing || a.paused);
         let lines = if self.extra.obs_no_lyrics { Default::default() } else { lines.clone() };
+        let look = self.extra.obs_look;
         shown(|s| {
+            s.look = look;
             let Some(t) = song else {
                 if !a.audio_loading {
                     s.uri.clear();
@@ -193,6 +203,7 @@ impl Desk {
                     cover: t.art.pick(300),
                     song: s.song + 1,
                     words: s.words + 1,
+                    look,
                     ..Default::default()
                 }
             }
@@ -222,9 +233,34 @@ impl Desk {
         if !self.extra.obs {
             return;
         }
+        let looks = if i18n::current() == Language::Turkish {
+            ["Cam", "Gece", "Kapak", "Piksel", "Neon", "Plak", "Yalın"]
+        } else {
+            ["Glass", "Midnight", "Cover", "Pixel", "Neon", "Record", "Bare"]
+        };
+        let about = said(
+            "The colors and the shape of the card. Record turns with the song, and Bare has no background. OBS follows at once.",
+            "Kartın renkleri ve şekli. Plak şarkıyla döner, Yalın’ın arka planı yoktur. OBS hemen uyar.",
+        );
+        let size = library::control_width(ui);
+        if let Some(b) = self.setting_about(ui, said("Look of the overlay", "Katmanın tarzı"), about, size) {
+            let now = ObsLook::ALL.iter().position(|l| *l == self.extra.obs_look).unwrap_or(0);
+            let mut at = now;
+            ui.in_rect("obs-look", b, |ui| ComboBox::new(&mut at, &looks).width(b.width()).show(ui));
+            if at != now {
+                self.extra.obs_look = ObsLook::ALL[at];
+                self.save()
+            }
+        }
         if self.setting_switch(ui, said("Lyrics in the overlay", "Katmanda şarkı sözleri"), !self.extra.obs_no_lyrics) {
             self.extra.obs_no_lyrics ^= true;
             self.save()
+        }
+        if !self.extra.obs_no_lyrics {
+            self.say(ui, said(
+                "They show for songs from Spotify whose lyrics are timed.",
+                "Spotify’daki, sözleri zamanlanmış şarkılarda görünür.",
+            ))
         }
         if let Some(b) = self.setting(ui, &address()) {
             if pill(ui, "obs-copy", b, said("Copy address", "Adresi kopyala"), Some(Icon::Copy), false) {
@@ -283,6 +319,10 @@ mod tests {
         let body = |s: String| serde_json::from_str::<serde_json::Value>(s.split_once("\r\n\r\n").unwrap().1).unwrap();
         let state = body(get("/state"));
         assert_eq!((&state["title"], &state["position"], &state["song"]), (&"<b>\"Water\"</b>".into(), &4000.into(), &7.into()));
+        assert_eq!(state["look"], "glass");
+        for look in ObsLook::ALL.into_iter().skip(1) {
+            assert!(PAGE.contains(&format!("#card.{}", look.class())), "{look:?} has a style");
+        }
         assert_eq!(body(get("/lines")), serde_json::json!([[1, 2, "Ağaç"]]));
         assert!(get("/").contains("<!doctype html>") && get("/cover").starts_with("HTTP/1.1 404") && get("/../x").starts_with("HTTP/1.1 404"));
         assert!(ask(free, "GET /state HTTP/1.1\r\nHost: evil.example\r\n\r\n").starts_with("HTTP/1.1 403"));

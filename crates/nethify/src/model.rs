@@ -967,6 +967,8 @@ pub struct Extras {
     /// The page for OBS, see [`obs`], and whether it goes without lyrics.
     pub obs: bool,
     pub obs_no_lyrics: bool,
+    #[serde(default)]
+    pub obs_look: ObsLook,
     /// The clock and the song on the whole screen when nobody is there, after so many minutes.
     pub ambient: bool,
     pub ambient_minutes: Option<u16>,
@@ -1024,6 +1026,27 @@ pub enum WallpaperLook {
 impl WallpaperLook {
     #[cfg(any(windows, feature = "lab"))]
     pub const ALL: [Self; 5] = [Self::Both, Self::Cover, Self::Lyrics, Self::Vinyl, Self::Light];
+}
+
+/// The card on the page for OBS. The first five are those of the Dynamic Island.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ObsLook {
+    #[default]
+    Glass,
+    Night,
+    Cover,
+    Pixel,
+    Neon,
+    Vinyl,
+    /// Only words, without a card behind them.
+    Bare,
+}
+impl ObsLook {
+    pub const ALL: [Self; 7] = [Self::Glass, Self::Night, Self::Cover, Self::Pixel, Self::Neon, Self::Vinyl, Self::Bare];
+    /// The class of the card in `obs.html`.
+    pub fn class(self) -> &'static str {
+        ["glass", "night", "cover", "pixel", "neon", "vinyl", "bare"][self as usize]
+    }
 }
 
 /// Shape, color and motion of the Dynamic Island.

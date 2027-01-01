@@ -68,12 +68,29 @@ fn sung_lines(l: &lyrics::Lyrics, duration: u64, offset: i32) -> Vec<SungLine> {
         _ => r.until,
     });
     let move_by = |ms: u64| ms.saturating_add_signed(-(offset as i64));
-    let line = |(r, until): (&Row, u64)| {
-        let words = l.lines[r.line?].words.split_whitespace().collect::<Vec<_>>().join(" ");
-        Some(SungLine { from: move_by(r.from), until: move_by(until), words })
-    };
-    rows.iter().zip(ends).filter_map(line).collect()
+    let mut out: Vec<SungLine> = Vec::with_capacity(l.lines.len());
+    for (r, until) in rows.iter().zip(ends) {
+        // There is room for one line, so a second voice takes over when it begins.
+        let first = out.len();
+        for i in r.line.into_iter().chain(r.also.iter().map(|a| a.0)) {
+            let words = l.lines[i].words.split_whitespace().collect::<Vec<_>>().join(" ");
+            let from = move_by(l.lines[i].start_ms);
+            match out[first..].last_mut() {
+                Some(before) if before.from >= from => {
+                    before.words.push_str(" / ");
+                    before.words.push_str(&words);
+                    continue;
+                }
+                Some(before) => before.until = from,
+                None => (),
+            }
+            out.push(SungLine { from, until: move_by(until), words })
+        }
+    }
+    out
 }
+/// How often lyrics that did not arrive are asked for again, and how long after the last time.
+const RETRIES: [u64; 3] = [5, 20, 60];
 
 /// The lines of the song that plays, and what they were made of.
 #[derive(Default)]
@@ -81,6 +98,8 @@ pub struct Sung {
     page: Option<Arc<Page>>,
     offset: i32,
     lines: Arc<Vec<SungLine>>,
+    /// The song whose lyrics did not arrive, how often they were asked for again, and when that was.
+    missed: Option<(String, usize, Instant)>,
 }
 impl Desk {
     /// Whether the island shows the line that is sung.
@@ -102,7 +121,9 @@ impl Desk {
         let key = Route::Lyrics(uri);
         self.ensure(&key);
         let Some(page) = self.pages.get(&key).cloned() else {
-            self.v.sung = Default::default();
+            let missed = self.v.sung.missed.take();
+            let missed = if self.errors.contains_key(&key) { Some(self.ask_again(&key, missed)) } else { missed };
+            self.v.sung = Sung { missed, ..Default::default() };
             return Default::default();
         };
         let old = &self.v.sung;
@@ -112,9 +133,19 @@ impl Desk {
                 Page::Lyrics(l) => sung_lines(l, duration, self.extra.offset),
                 _ => Vec::new(),
             };
-            self.v.sung = Sung { page: Some(page), offset: self.extra.offset, lines: Arc::new(lines) }
+            self.v.sung = Sung { page: Some(page), offset: self.extra.offset, lines: Arc::new(lines), missed: None }
         }
         self.v.sung.lines.clone()
+    }
+    /// Nobody can press "Retry" on a stream or in the island, so lyrics that failed are asked for again.
+    fn ask_again(&mut self, key: &Route, missed: Option<(String, usize, Instant)>) -> (String, usize, Instant) {
+        let Route::Lyrics(uri) = key else { unreachable!("only lyrics are sung") };
+        let (uri, tries, at) = missed.filter(|m| m.0 == *uri).unwrap_or_else(|| (uri.clone(), 0, Instant::now()));
+        if RETRIES.get(tries).is_none_or(|wait| at.elapsed().as_secs() < *wait) {
+            return (uri, tries, at);
+        }
+        self.reload(key.clone());
+        (uri, tries + 1, Instant::now())
     }
 }
 
@@ -549,6 +580,16 @@ fn the_island_gets_lines_with_their_time() {
     assert_eq!(sung_lines(&l, 40_000, 300)[1].from, 3700);
     l.sync_type = "UNSYNCED".into();
     assert!(sung_lines(&l, 40_000, 0).is_empty());
+}
+
+#[test]
+fn lines_that_overlap_all_get_their_turn() {
+    let line = |start_ms, end_ms, words: &str| lyrics::LyricLine { start_ms, end_ms: Some(end_ms), words: words.into(), ..Default::default() };
+    let lines = vec![line(1000, 4500, "One"), line(4000, 7500, "Two"), line(7000, 9000, "Three"), line(7000, 9000, "Oh"), line(20_000, 22_000, "Four")];
+    let l = lyrics::Lyrics { sync_type: "LINE_SYNCED".into(), lines, ..Default::default() };
+    let found: Vec<_> = sung_lines(&l, 40_000, 0).into_iter().map(|s| (s.from, s.until, s.words)).collect();
+    let of = |from, until, words: &str| (from, until, words.to_owned());
+    assert_eq!(found, [of(1000, 4000, "One"), of(4000, 7000, "Two"), of(7000, 8800, "Three / Oh"), of(20_000, 22_000, "Four")]);
 }
 
 #[test]

@@ -7,7 +7,7 @@
   html, body { height: 100%; overflow: hidden; background: transparent }
   body { display: flex; align-items: flex-end; padding: 16px; color: #fff; font: 16px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif }
   #card {
-    --tint: 90 80 120;
+    --tint: 90 80 120; --vivid: 170 140 255; --deep: 84 72 130;
     position: relative; display: flex; gap: 18px; align-items: center; width: 100%; max-width: 660px; padding: 14px;
     border-radius: 26px; overflow: hidden;
     background: linear-gradient(100deg, rgb(var(--tint) / .92), rgb(18 17 24 / .9) 70%);
@@ -26,6 +26,54 @@
   #bar { flex: 1; height: 5px; border-radius: 3px; background: rgb(255 255 255 / .22); overflow: hidden }
   #fill { height: 100%; width: 0; border-radius: 3px; background: #fff }
   .paused #art { filter: saturate(.4) brightness(.75) }
+
+  #card.night { background: rgb(7 7 9 / .97); border-color: rgb(255 255 255 / .07) }
+
+  #card.cover { background: linear-gradient(100deg, rgb(var(--deep)), rgb(var(--deep) / .9)); border-color: rgb(255 255 255 / .22) }
+
+  /* Steps instead of curves, and a frame of blocks. */
+  #card.pixel {
+    border: 0; border-radius: 0; padding: 18px; font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    background: repeating-linear-gradient(#1a1a28 0 4px, #14141f 4px 8px);
+    box-shadow: inset 0 0 0 4px rgb(var(--vivid));
+    clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+      100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
+    transition-timing-function: steps(6)
+  }
+  .pixel #art { width: 116px; height: 116px; border-radius: 0; box-shadow: none; image-rendering: pixelated }
+  .pixel #title { font-size: 24px }
+  .pixel #line, .neon #line { color: rgb(var(--vivid)) }
+  .pixel #bar { height: 8px; border-radius: 0 }
+  .pixel #fill { border-radius: 0; background: repeating-linear-gradient(90deg, rgb(var(--vivid)) 0 8px, transparent 8px 10px) }
+
+  #card.neon {
+    background: rgb(7 7 10 / .95); border: 2px solid rgb(var(--vivid));
+    box-shadow: 0 0 14px rgb(var(--vivid) / .65), inset 0 0 26px rgb(var(--vivid) / .3)
+  }
+  .neon #title { margin: 0 -12px; padding: 0 12px; text-shadow: 0 0 10px rgb(var(--vivid) / .8) }
+  .neon #fill { background: rgb(var(--vivid)); box-shadow: 0 0 8px rgb(var(--vivid)) }
+  .neon #bar { overflow: visible }
+
+  .vinyl #art {
+    border-radius: 50%; animation: turn 6s linear infinite; box-shadow: none;
+    -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px); mask: radial-gradient(circle, transparent 5px, #000 6px)
+  }
+  /* The grooves around the label with the cover. */
+  .vinyl #art::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(rgb(255 255 255 / .16), transparent 12% 38%, rgb(255 255 255 / .16) 50%, transparent 62% 88%, rgb(255 255 255 / .16)),
+      repeating-radial-gradient(circle, #101014 0 2px, #1d1d23 2px 4px);
+    -webkit-mask: radial-gradient(circle, transparent 35px, #000 36px); mask: radial-gradient(circle, transparent 35px, #000 36px)
+  }
+  .vinyl #art { position: relative; background-size: 76px 76px; background-repeat: no-repeat }
+  #card.vinyl { border-radius: 77px 26px 26px 77px }
+  .vinyl.paused #art { animation-play-state: paused; filter: none }
+  @keyframes turn { to { transform: rotate(1turn) } }
+
+  /* The words stand on the picture of the stream, so a shadow keeps them readable. */
+  #card.bare { background: none; border-color: transparent; overflow: visible; text-shadow: 0 1px 3px rgb(0 0 0 / .9), 0 0 12px rgb(0 0 0 / .6) }
+  .bare #artist, .bare #row { opacity: 1 }
+  .bare #bar { background: rgb(0 0 0 / .45) }
 </style>
 <div id="card">
   <div id="art"></div>
@@ -52,7 +100,14 @@
     // White words have to stay readable.
     const light = (rgb[0] * 2 + rgb[1] * 5 + rgb[2]) / 8
     const k = light > 110 ? 110 / light : 1
-    card.style.setProperty('--tint', rgb.map(v => Math.round(v * k)).join(' '))
+    const put = (name, c) => card.style.setProperty(name, c.map(v => Math.round(Math.min(255, Math.max(0, v)))).join(' '))
+    put('--tint', rgb.map(v => v * k))
+    // The same hue as a light, strong and bright. A gray cover stays gray.
+    const most = Math.max(...rgb), least = Math.min(...rgb), wide = most - least
+    const vivid = rgb.map(v => wide < 12 ? 225 : 90 + (v - least) / wide * 165)
+    put('--vivid', vivid)
+    const shine = (vivid[0] * 2 + vivid[1] * 5 + vivid[2]) / 8
+    put('--deep', vivid.map(v => v * Math.min(1, 88 / shine)))
   }
   function change(s) {
     const show = () => {
@@ -75,16 +130,21 @@
     setTimeout(show, 450)
     hidden = performance.now() + 480
   }
-  let hidden = 0
+  let hidden = 0, look = ''
   async function ask() {
     try {
       const s = await (await fetch('/state')).json()
       state = s
       at = performance.now()
-      if (s.shown && s.song !== song) change(s)
+      if (s.shown && s.song !== song) {
+        // Those of the song before do not belong to this one.
+        lines = []
+        change(s)
+      }
       if (s.words !== words) {
-        words = s.words
         lines = await (await fetch('/lines')).json()
+        // Only now, so that lines that did not arrive are asked for once more.
+        words = s.words
       }
     } catch {
       // Nethify was closed. The page waits until it is back.
@@ -95,6 +155,10 @@
   function draw() {
     const now = performance.now()
     card.classList.toggle('on', !!state && state.shown && now > hidden)
+    if (state && state.look !== look) {
+      if (look) card.classList.remove(look)
+      card.classList.add(look = state.look)
+    }
     if (state && state.shown) {
       const ms = Math.min(state.position + (state.playing ? (now - at) * state.speed : 0), state.duration || Infinity)
       card.classList.toggle('paused', !state.playing)
