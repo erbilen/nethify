@@ -53,15 +53,28 @@ impl Default for Spectrum {
     }
 }
 impl Spectrum {
-    /// Hann window. Pack L and R into a single complex transform and sum
-    /// power in conjugate bins, so out-of-phase stereo stays visible.
+    /// Levels for bars on the screen. They rise fast and sink slowly.
     pub fn read(&mut self, eq: &EqShared, edges: &[f32], levels: &mut [f32]) {
         assert_eq!(edges.len(), levels.len() + 1);
+        if self.listen(eq) {
+            for (pair, v) in edges.windows(2).zip(levels) {
+                let t = self.level(eq, pair[0], pair[1]);
+                *v += (t - *v) * if t > *v { 0.72 } else { 0.21 };
+            }
+        }
+    }
+    /// Level between two frequencies as it is right now. `None` if nothing was played since the last time.
+    pub fn now(&mut self, eq: &EqShared, from: f32, to: f32) -> Option<f32> {
+        self.listen(eq).then(|| self.level(eq, from, to))
+    }
+    /// Hann window. Pack L and R into a single complex transform and sum
+    /// power in conjugate bins, so out-of-phase stereo stays visible.
+    fn listen(&mut self, eq: &EqShared) -> bool {
         let tap = &eq.tap;
         tap.lease.store(24, Ordering::Relaxed);
         let h = tap.head.load(Ordering::Acquire);
         if h == self.last {
-            return;
+            return false;
         }
         self.last = h;
         for i in 0..N {
@@ -73,21 +86,21 @@ impl Spectrum {
             .scale(self.window[i]);
         }
         self.fft.fft_inplace(&mut self.bins);
+        true
+    }
+    fn level(&self, eq: &EqShared, from: f32, to: f32) -> f32 {
         let per = eq.sample_rate() as f32 / N as f32;
         let power = |k: usize| {
             let a = self.bins[k];
             a.re * a.re + a.im * a.im
         };
-        for (pair, v) in edges.windows(2).zip(levels) {
-            let start = ((pair[0] / per).round() as usize).max(1);
-            let end = ((pair[1] / per).round() as usize).max(start + 1).min(N / 2);
-            let p = (start..end)
-                .map(|k| power(k) + power(N - k))
-                .fold(0., f32::max);
-            let db = 10. * (p * 4. / (N * N) as f32).max(1e-10).log10();
-            let t = ((db + 78.) / 78.).clamp(0., 1.);
-            *v += (t - *v) * if t > *v { 0.72 } else { 0.21 };
-        }
+        let start = ((from / per).round() as usize).max(1);
+        let end = ((to / per).round() as usize).max(start + 1).min(N / 2);
+        let p = (start..end)
+            .map(|k| power(k) + power(N - k))
+            .fold(0., f32::max);
+        let db = 10. * (p * 4. / (N * N) as f32).max(1e-10).log10();
+        ((db + 78.) / 78.).clamp(0., 1.)
     }
 }
 

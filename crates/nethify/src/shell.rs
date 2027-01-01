@@ -1462,28 +1462,37 @@ mod tests {
 #[derive(Default)]
 pub struct Beat {
     spectrum: Option<nethify_player::Spectrum>,
-    level: [f32; 1],
-    /// What is usual in the song. Only what stands out from it is a beat.
-    usual: f32,
+    /// What the bass rises from. It follows a fall at once and a rise soon after, so a bass line that
+    /// goes on and on does not hide the next kick.
+    low: f32,
+    /// The hardest hit of late. The others are measured by it.
+    hardest: f32,
     at: f64,
-    /// From 0 to 1.
+    /// From 0 to 1. Every hit begins it anew, and it sinks by itself even if the bass stays.
     pub push: f32,
 }
 impl Beat {
     pub fn listen(&mut self, eq: &nethify_player::EqShared, time: f64) {
-        self.spectrum.get_or_insert_with(Default::default).read(eq, &[35., 140.], &mut self.level);
+        let level = self.spectrum.get_or_insert_with(Default::default).now(eq, 35., 140.);
         let passed = (time - self.at).clamp(0., 1.) as f32;
         self.at = time;
-        self.follow(self.level[0], passed)
+        // Without new sound nothing rises.
+        self.follow(level.unwrap_or(self.low), passed)
     }
     fn follow(&mut self, level: f32, passed: f32) {
-        self.usual += (level - self.usual) * (1. - (-passed / 1.2).exp());
-        self.push = ((level - self.usual) * 6.).clamp(0., 1.)
+        // Levels are parts of 78 dB: a hit of 3 dB is enough in a song without harder ones, and 9 dB is always a full one.
+        let (least, full) = (0.038, 0.115);
+        self.low = level.min(self.low + (level - self.low) * (1. - (-passed / 0.15).exp()));
+        let rise = level - self.low;
+        self.hardest = (self.hardest * (-passed / 3.).exp()).max(rise).clamp(least, full);
+        // What is a small part of a hit is only the bass line trembling.
+        let hit = ((rise / self.hardest - 0.2) / 0.6).clamp(0., 1.);
+        self.push = (self.push * (-passed / 0.16).exp()).max(hit)
     }
 }
 
 #[test]
-fn only_what_stands_out_of_the_bass_is_a_beat() {
+fn every_hit_of_the_bass_is_a_beat() {
     let mut b = Beat::default();
     let mut run = |level: f32, frames: usize| {
         for _ in 0..frames {
@@ -1491,8 +1500,12 @@ fn only_what_stands_out_of_the_bass_is_a_beat() {
         }
         b.push
     };
-    assert!(run(0.5, 300) < 0.05, "a steady tone is none");
-    assert!(run(0.7, 1) > 0.8, "a kick is");
-    run(0.5, 60);
-    assert!(run(0., 60) == 0., "and silence is dark");
+    assert!(run(0.7, 300) < 0.05, "a steady tone is none");
+    for n in 0..40 {
+        // 120 beats per minute over a bass that never stops, each only 4 dB louder and held for half of the time.
+        assert!(run(0.75, 2) > 0.8, "kick {n} is one");
+        run(0.75, 5);
+        assert!(run(0.7, 8) < 0.15, "and it is over before the next one");
+    }
+    assert!(run(0., 60) < 0.01, "silence is dark");
 }
