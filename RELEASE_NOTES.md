@@ -2,14 +2,10 @@
 
 ## What’s new
 
-- **Styles for the OBS overlay:** Glass, Midnight, Cover, Pixel, Neon, a turning record, or only words without a background.
-- **Lyrics in the OBS overlay:** They are asked for again when they fail to load, and lines sung at the same time all show.
-- **The wallpaper follows every beat:** It now moves with each hit of the bass, also in songs whose bass never stops. The same goes for Ambilight.
-- **New things are marked:** After an update, blue dots lead from your picture to each new setting. You see each of them once.
+- **Long playlists are smooth:** Pages with hundreds or thousands of songs no longer slow every frame down, however they are sorted.
+- **Steadier at 60 fps:** With the 60 fps limit on a 60 Hz display, the display itself now keeps the pace.
 
 ## Yenilikler
 
-- **OBS katmanına tarzlar:** Cam, Gece, Kapak, Piksel, Neon, dönen plak ya da arka plansız yalın yazı.
-- **OBS katmanında şarkı sözleri:** Yüklenemeyen sözler yeniden istenir, aynı anda söylenen satırların hepsi görünür.
-- **Duvar kağıdı her vuruşa eşlik ediyor:** Artık bası hiç durmayan şarkılarda da basın her vuruşunda hareket ediyor. Aynısı Ambilight için de geçerli.
-- **Yenilikler işaretli:** Güncellemeden sonra mavi noktalar seni profil fotoğrafından yeni ayarlara götürür. Her birini bir kez görürsün.
+- **Uzun çalma listeleri akıcı:** Yüzlerce ya da binlerce şarkılık sayfalar, nasıl sıralanırsa sıralansın artık her kareyi yavaşlatmıyor.
+- **60 fps daha düzenli:** 60 Hz ekranda 60 fps sınırı seçiliyken tempoyu artık ekranın kendisi belirliyor.
