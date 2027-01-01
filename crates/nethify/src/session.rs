@@ -297,10 +297,10 @@ impl Desk {
         self.save()
     }
     /// The order of the songs of a record, where the listener picked one.
-    pub fn album_order(&self, a: &AlbumPage) -> Option<Vec<usize>> {
+    pub fn album_order(&self, ctx: &mut Context, a: &AlbumPage) -> Option<Vec<usize>> {
         let sort = Some(self.playlist_sort_for(&a.uri, false))
             .filter(|s| css::apple() && !self.mixes(&a.uri) && s.key != PlaylistSort::Custom)?;
-        Some(playlist_sort_order(&a.tracks, sort))
+        Some(self.shown_order(ctx, &a.tracks, sort))
     }
     pub fn episode_sort_for(&self, uri: &str) -> EpisodeSort {
         self.extra.show_sort.get(uri).copied().unwrap_or_default()
@@ -321,6 +321,18 @@ impl Desk {
             self.switch(target)
         } else {
             self.go(target)
+        }
+    }
+    /// [`playlist_sort_order`] for the songs of a page that is shown. It is worked out once and not for every
+    /// frame, which takes longer than all the rest of the frame if the list is long.
+    pub fn shown_order(&self, ctx: &mut Context, tracks: &[Track], sort: PlaylistSortSetting) -> Vec<usize> {
+        let mine = |p: &&Arc<Page>| p.playback().is_some_and(|(_, _, ts)| std::ptr::eq(ts, tracks));
+        match self.pages.values().find(mine).filter(|_| sort.key != PlaylistSort::Custom) {
+            Some(page) => {
+                let id = Id::new(("shown-order", sort.key as u8, sort.desc));
+                remember(ctx, id, (Same(page.clone()), sort), || playlist_sort_order(tracks, sort)).to_vec()
+            }
+            None => playlist_sort_order(tracks, sort),
         }
     }
     pub fn playlist_order(&self, l: &PlaylistPage) -> Vec<usize> {

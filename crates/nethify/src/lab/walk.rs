@@ -9505,6 +9505,50 @@ async fn what_a_scroll_costs() {
     }
     w.app.0.set_skin(&mut w.host.ctx, Skin::Glass);
 }
+/// What the code of a frame costs on a page with three thousand songs, in every theme and order. Only the
+/// songs in view are drawn, so it may hardly cost more than a short page.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs NETHIFY_FIXTURE and a GPU"]
+async fn what_a_long_list_costs() {
+    let mut w = Walk::scaled((960, 540), 0.53).await;
+    for (skin, name) in [(Skin::Spotify, "Spotify"), (Skin::Glass, "Liquid Glass"), (Skin::Apple, "Apple Music")] {
+        w.app.0.set_skin(&mut w.host.ctx, skin);
+        for (route, page) in [(list("m_road"), "playlist"), (Route::item(LIKED), "liked")] {
+            w.go(route.clone()).await;
+            w.wait().await;
+            let short = w.desk().pages[&route].clone();
+            let mut long = (*short).clone();
+            let Page::List(l) = &mut long else { panic!("{page} is a list") };
+            let uri = l.uri.clone();
+            let some = l.tracks.clone();
+            l.tracks = (0..3000)
+                .map(|n| {
+                    let mut t = some[n % some.len()].clone();
+                    t.uri = format!("spotify:track:long{n}");
+                    t.title = format!("{} {}", t.title, n * 7919 % 3000);
+                    t.added_at = format!("2026-{:02}-{:02}T10:00:00Z", n * 7 % 12 + 1, n * 11 % 28 + 1);
+                    t
+                })
+                .collect();
+            l.uids = (0..3000).map(|n| format!("row{n}")).collect();
+            w.desk().pages.insert(route.clone(), Arc::new(long));
+            for key in [PlaylistSort::Custom, PlaylistSort::Title, PlaylistSort::Added] {
+                w.desk().extra.playlist_sort.insert(uri.clone(), PlaylistSortSetting::new(key));
+                w.wait().await;
+                let mut ui = Vec::new();
+                for n in 0..40 {
+                    w.host.step(&mut w.app, 1. / 120., &[E::Scroll(vec2(0., if n % 20 < 10 { -40. } else { 40. }))]);
+                    ui.push(w.host.info.last.ui_ms)
+                }
+                ui.sort_by(f32::total_cmp);
+                println!("LONG {name}, {page}, {key:?}: ui {:.2} ({:.2}) ms", ui[20], ui[38]);
+            }
+            w.desk().extra.playlist_sort.remove(&uri);
+            w.desk().pages.insert(route, short);
+        }
+    }
+    w.app.0.set_skin(&mut w.host.ctx, Skin::Glass);
+}
 /// The names of the columns sort a record and a playlist: one way, the other way, and back.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs NETHIFY_FIXTURE and a GPU"]

@@ -391,7 +391,9 @@ enum Paced {
 /// saver) are honored in any case.
 fn frame_interval(limit: Option<Duration>, paced: Paced, refresh_hz: f32) -> Option<Duration> {
     match paced {
-        Paced::Display => limit,
+        // A display that is no faster than the limit keeps it by itself. A timer beside it always comes a
+        // little late, which adds up until a refresh is missed.
+        Paced::Display => limit.filter(|l| refresh_hz <= 0.0 || l.as_secs_f32() * refresh_hz > 1.03),
         Paced::Same if refresh_hz > 0.0 => limit.max(Some(Duration::from_secs_f32(1.0 / refresh_hz))),
         _ => limit.or(Some(UNPACED_INTERVAL)),
     }
@@ -403,6 +405,13 @@ fn frames_the_surface_does_not_pace_are_limited() {
     let fps90 = Duration::from_micros(11111);
     assert_eq!(frame_interval(None, Paced::Display, 144.0), None);
     assert_eq!(frame_interval(Some(eco), Paced::Display, 144.0), Some(eco));
+    let fps60 = Duration::from_micros(16666);
+    for hz in [59.94, 60.0] {
+        assert_eq!(frame_interval(Some(fps60), Paced::Display, hz), None, "the display is the limit");
+    }
+    for hz in [0.0, 75.0, 144.0] {
+        assert_eq!(frame_interval(Some(fps60), Paced::Display, hz), Some(fps60));
+    }
     assert_eq!(frame_interval(None, Paced::No, 144.0), Some(UNPACED_INTERVAL));
     assert_eq!(frame_interval(Some(eco), Paced::No, 144.0), Some(eco));
     assert_eq!(frame_interval(Some(fps90), Paced::No, 144.0), Some(fps90));

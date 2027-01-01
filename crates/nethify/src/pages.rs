@@ -506,7 +506,7 @@ impl Desk {
             liked_list = l.uri == LIKED || l.uri == LIKED_SONGS_URI || self.route.uri() == LIKED;
             let sort = self.playlist_sort_for(&l.uri, liked_list);
             sort_setting = Some(sort);
-            order = Some(playlist_sort_order(&l.tracks, sort));
+            order = Some(self.shown_order(ui.ctx, &l.tracks, sort));
             if liked_list {
                 self.want_moods(&l.tracks);
                 // Play and Shuffle take those that are shown.
@@ -514,7 +514,7 @@ impl Desk {
             }
         }
         if let Page::Album(a) = p {
-            order = self.album_order(a)
+            order = self.album_order(ui.ctx, a)
         }
         let Some(mut h) = Head::of(p) else { return };
         if let (Page::List(l), true) = (p, css::apple()) {
@@ -591,7 +591,7 @@ impl Desk {
                     self.playlist_sort_control(ui, &l.uri, liked_list)
                 };
                 if Some(picked) != sort_setting {
-                    order = Some(playlist_sort_order(&l.tracks, picked));
+                    order = Some(self.shown_order(ui.ctx, &l.tracks, picked));
                     if liked_list {
                         order = order.map(|o| self.in_mood(&l.tracks, o))
                     }
@@ -610,7 +610,7 @@ impl Desk {
                 if let Some(((sort, mood), out, inn)) = self.list_turns(ui.ctx, picked) {
                     self.v.rows_in = Some(if out < 1. { (1. - out, 0.) } else { (inn, 10. * (1. - inn)) });
                     if out < 1. {
-                        let old = playlist_sort_order(&l.tracks, sort);
+                        let old = self.shown_order(ui.ctx, &l.tracks, sort);
                         order = Some(if liked_list { self.of_mood(&l.tracks, old, mood.as_ref()) } else { old })
                     }
                 }
@@ -731,7 +731,7 @@ impl Desk {
         match album.as_ref().and_then(|r| self.pages.get(r).cloned()).as_deref() {
             Some(Page::Album(a)) if a.tracks.len() > 1 => {
                 section_title(ui, &tf("From {title}", &[("title", &a.title)]));
-                let order = self.album_order(a);
+                let order = self.album_order(ui.ctx, a);
                 self.rows(ui, Rows { name: &a.title, uri: &a.uri, tracks: &a.tracks, order: order.as_deref(), own: None, limit: usize::MAX, art: false })
             }
             _ => {
@@ -857,40 +857,36 @@ impl Desk {
     /// Returns how much of the line they take.
     pub fn actions(&mut self, ui: &mut Ui, a: Rect, h: &Head, order: Option<&[usize]>) -> f32 {
         let (name, uri, raw) = (h.rows.name, h.rows.uri, h.rows.tracks);
-        let ordered: Vec<Track>;
-        let ts: &[Track] = if let Some(o) = order {
-            ordered = o.iter().filter_map(|&i| raw.get(i).cloned()).collect();
-            &ordered
-        } else {
-            raw
-        };
+        let count = order.map_or(raw.len(), |o| o.iter().filter(|i| **i < raw.len()).count());
+        // Only a press needs the songs as they are shown. There can be thousands.
+        let songs = || order.map_or_else(|| raw.to_vec(), |o| o.iter().filter_map(|&i| raw.get(i).cloned()).collect::<Vec<Track>>());
         let on = self.audio.is_context_active(uri);
         let (flat, z) = (css::spotify(), a.height());
         let mid = |x: f32, w: f32, h: f32| sub(a, x, (z - h) * 0.5, w, h);
         // Buttons without words, and the step from one to the next.
         let (side, step) = if flat { (48., 52.) } else { (40., 44.) };
         let mut x = 0.;
-        if !ts.is_empty() {
+        if count > 0 {
             let pressed = if flat && self.mixes(uri) && !css::see_through() {
                 mixer::mix_play(ui, mid(0., z, z), on && self.audio.is_playing(), on && self.audio.audio_loading)
             } else {
                 play(ui, "context", mid(0., z, z), on && self.audio.is_playing(), on && self.audio.audio_loading)
             };
             if pressed {
-                if on { self.toggle() } else { self.start(name, uri, ts, 0) }
+                if on { self.toggle() } else { self.start(name, uri, &songs(), 0) }
             }
             x = z + if flat { 20. } else { 14. };
             // Episodes have an order, and one song has nothing to shuffle.
-            if ts.len() > 1 && !uri.starts_with("spotify:show:") {
+            if count > 1 && !uri.starts_with("spotify:show:") {
                 let (i, label) = self.shuffle_look(on);
                 if icon(ui, "random", mid(x - 4., side, side), i, label, on && self.audio.shuffle) {
                     if on {
                         self.toggle_shuffle_active()
                     } else if flat && self.mixes(uri) {
-                        self.request_mix_action(mixer::MixAction::ShuffleList(name.into(), uri.into(), ts.to_vec(), ui.ctx.frame as usize % ts.len()), ui.ctx);
+                        self.request_mix_action(mixer::MixAction::ShuffleList(name.into(), uri.into(), songs(), ui.ctx.frame as usize % count), ui.ctx);
                     } else {
                         self.player.set_shuffle(true);
-                        self.start(name, uri, ts, ui.ctx.frame as usize % ts.len())
+                        self.start(name, uri, &songs(), ui.ctx.frame as usize % count)
                     }
                 }
                 x += if flat { step } else { 46. }
