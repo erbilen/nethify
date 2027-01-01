@@ -27,6 +27,7 @@ mod island;
 mod wallpaper;
 mod equalizer;
 mod feed;
+mod fresh;
 mod friends;
 mod game;
 mod glass;

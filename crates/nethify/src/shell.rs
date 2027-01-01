@@ -642,6 +642,7 @@ impl Desk {
         self.dj_panel(ctx);
         ctx.set_negative(light);
         self.theme_hint(ctx, show_news);
+        self.follow_fresh(ctx, show_news);
         // Its menus open above it.
         self.feed_window(ctx);
         self.menu(ctx);
@@ -1397,6 +1398,9 @@ impl Desk {
         self.cover(ui, a, &art, true, Icon::User);
         let on = self.route == Route::Settings;
         ui.painter().stroke(a.expand(2.), Corner::Capsule, 1.5, Color::white(h * 0.8).lerp(accent_color(), on as u8 as f32));
+        if self.fresh_on_me() {
+            fresh::dot_on(ui, vec2(a.right() - a.width() * 0.13, a.top() + a.height() * 0.13))
+        }
         if r.hovered {
             tooltip(ui.ctx, r.id, a, tr("Profile and settings"))
         }

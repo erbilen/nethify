@@ -1404,6 +1404,8 @@ impl Desk {
             self.cover(ui, rect(a.left() + 18., foot + 15., 28., 28.), &art, true, Icon::User);
             if pending {
                 ui.painter().fill(rect(a.left() + 36., foot + 13., 12., 12.), 6., Color::hex(0xff375f));
+            } else if self.fresh_on_me() {
+                fresh::dot_on(ui, vec2(a.left() + 42., foot + 19.))
             }
             text(ui, rect(a.left() + 52., foot + 15., a.width() - 104., 28.), if name.is_empty() { tr("Settings") } else { &name }, 13., Weight::Medium, WHITE);
             if r.clicked() {
