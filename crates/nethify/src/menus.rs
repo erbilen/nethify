@@ -1969,6 +1969,10 @@ impl Desk {
                                     ui.painter().icon(vec2(label_right - 4., item.center().y), 16., Icon::Check, WHITE);
                                     label_right -= 26.
                                 }
+                                if matches!(entry.action, Some(Do::Open(Route::Settings))) && self.fresh_in_settings() {
+                                    fresh::dot(ui, vec2(label_right - 6., item.center().y));
+                                    label_right -= 20.
+                                }
                                 if let Some(hint) = &entry.hint {
                                     let tw = ui.ctx.measure(hint, 12.5, Weight::Medium).x;
                                     text(

@@ -78,6 +78,7 @@ impl Walk {
         let mut desk = Desk::new(AuthSession::from_default().await.expect("fixture session"));
         desk.v.restore = None;
         desk.news = None;
+        desk.extra.followed = fresh::all_known();
         desk.player.set_volume(0.);
         let glow = glow(&mut host.ctx);
         let out = PathBuf::from(std::env::var("LAB_OUT").unwrap_or("target/ui-lab/shots".into()));
@@ -10297,4 +10298,43 @@ async fn game_profiles() {
     w.desk().game_change(&none);
     w.wait().await;
     assert!((w.desk().audio.volume - 0.55).abs() < 0.02, "{}", w.desk().audio.volume);
+}
+
+/// The dots to what an update has brought, step by step in every version, and that none comes back.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn the_way_to_something_new() {
+    for (name, skin) in [("glass", Skin::Glass), ("spotify", Skin::Spotify), ("music", Skin::Apple)] {
+        let mut w = Walk::new((1340, 844)).await;
+        w.app.0.set_skin(&mut w.host.ctx, skin);
+        w.desk().extra.followed.clear();
+        i18n::set(i18n::Language::Turkish);
+        w.go(Route::home()).await;
+        assert!(w.desk().fresh_on_me());
+        w.save(&format!("fresh-{name}-0-picture"));
+        w.click(tr("Profile and settings"));
+        w.wait().await;
+        assert!(!w.desk().fresh_on_me() && w.desk().fresh_in_settings());
+        w.save(&format!("fresh-{name}-1-menu"));
+        w.click(tr("Settings"));
+        w.wait().await;
+        assert!(w.desk().route == Route::Settings && !w.desk().fresh_in_settings());
+        w.scroll_to(tr("Appearance"), 400.).await;
+        w.save(&format!("fresh-{name}-2-settings"));
+        w.adjust().await;
+        let followed = |w: &mut Walk, id: &str| w.desk().extra.followed.get(id).copied();
+        assert_eq!(followed(&mut w, "wallpaper"), Some(3), "what is further down was not seen");
+        w.scroll_to(said("Live wallpaper", "Canlı duvar kağıdı"), 400.).await;
+        w.save(&format!("fresh-{name}-3-page"));
+        assert_eq!(followed(&mut w, "wallpaper"), Some(5));
+        w.desk().extra.wallpaper = true;
+        w.wait().await;
+        w.save(&format!("fresh-{name}-4-more"));
+        w.go(Route::home()).await;
+        w.adjust().await;
+        w.scroll_to(said("Live wallpaper", "Canlı duvar kağıdı"), 400.).await;
+        w.save(&format!("fresh-{name}-5-again"));
+        assert!(!w.desk().fresh_on_me() && !w.desk().fresh_in_settings());
+        i18n::set(i18n::Language::English);
+    }
 }

@@ -373,6 +373,8 @@ impl Desk {
         let discord_migrated = extra.migrate_discord_default();
         let search_history_migrated = !extra.search_history_v2;
         if search_history_migrated {
+            // Every version in use has written this down, so the listener is new.
+            extra.followed = fresh::all_known();
             extra.local_recent.clear();
             extra.search_history_v2 = true;
         }
