@@ -10344,6 +10344,16 @@ async fn the_way_to_something_new() {
         assert!(w.desk().route == Route::Settings && !w.desk().fresh_in_settings());
         w.scroll_to(tr("Appearance"), 400.).await;
         w.save(&format!("fresh-{name}-2-settings"));
+        let obs = said("Streaming with OBS", "OBS ile yayın");
+        w.desk().extra.obs = true;
+        w.scroll_to(obs, 300.).await;
+        w.save(&format!("fresh-{name}-2-obs"));
+        assert_eq!(w.desk().extra.followed.get("obs-look"), Some(&5));
+        w.go(Route::home()).await;
+        w.go(Route::Settings).await;
+        w.scroll_to(obs, 300.).await;
+        w.save(&format!("fresh-{name}-2-obs-again"));
+        w.desk().extra.obs = false;
         w.adjust().await;
         let followed = |w: &mut Walk, id: &str| w.desk().extra.followed.get(id).copied();
         assert_eq!(followed(&mut w, "wallpaper"), Some(3), "what is further down was not seen");

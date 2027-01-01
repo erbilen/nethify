@@ -30,7 +30,10 @@ struct Fresh {
 }
 const WALLPAPER: bool = cfg!(any(windows, feature = "lab"));
 const AMBIENT: (&str, &str) = ("Ambient screen", "Ortam ekranı");
+const OBS: (&str, &str) = ("Streaming with OBS", "OBS ile yayın");
 const ALL: &[Fresh] = &[
+    Fresh { id: "obs", label: ("Now playing overlay for OBS", "OBS için Şimdi Çalıyor katmanı"), title: OBS, appearance: false, here: true },
+    Fresh { id: "obs-look", label: ("Look of the overlay", "Katmanın tarzı"), title: OBS, appearance: false, here: true },
     Fresh { id: "wallpaper", label: ("Live wallpaper", "Canlı duvar kağıdı"), title: AMBIENT, appearance: true, here: WALLPAPER },
     Fresh { id: "wallpaper-look", label: ("Wallpaper style", "Duvar kağıdı tarzı"), title: AMBIENT, appearance: true, here: WALLPAPER },
     Fresh { id: "wallpaper-beat", label: ("Wallpaper moves with the beat", "Duvar kağıdı ritimle hareket etsin"), title: AMBIENT, appearance: true, here: WALLPAPER },
@@ -175,7 +178,7 @@ impl Desk {
                 moved |= if m.word {
                     reach(followed, SEEN, |f| words(f.label) == m.words)
                 } else {
-                    appearance && reach(followed, TITLE, |f| !f.title.0.is_empty() && words(f.title) == m.words)
+                    reach(followed, TITLE, |f| f.appearance == appearance && !f.title.0.is_empty() && words(f.title) == m.words)
                 }
             }
         }
@@ -219,6 +222,7 @@ mod tests {
         if !ALL.iter().any(|f| f.here && f.appearance) {
             return;
         }
+        let words_on = |way: &Followed, page| marks(way, page).iter().filter(|m| m.word).count();
         let mut way = Followed::new();
         assert!(leads(&way, MENU) && leads(&way, SETTINGS));
         assert!(reach(&mut way, MENU, |_| true) && !reach(&mut way, MENU, |_| true));
@@ -227,9 +231,9 @@ mod tests {
         reach(&mut way, PAGE, |_| true);
         assert!(!leads(&way, SETTINGS), "somebody who took another way needs none of it");
         assert!(!marks(&way, false).iter().any(|m| m.words == tr("Appearance")));
-        assert!(marks(&way, true).iter().any(|m| m.word));
+        assert!(words_on(&way, true) > 0 && words_on(&way, false) > 0);
         reach(&mut way, SEEN, |_| true);
-        assert!(marks(&way, true).is_empty());
+        assert!(marks(&way, true).is_empty() && marks(&way, false).is_empty());
         assert!(!reach(&mut way, MENU, |_| true) && !leads(&way, MENU), "and nothing starts again");
     }
     #[test]
